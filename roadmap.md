@@ -11,4 +11,4 @@
 - Production sign-in, stored financial ledger, live prices, and AI/voice services require separate approval and service setup.
 
 ## New request — GitHub delivery
-- [ ] Transfer the complete current application source to `1lamp/family-wallet`; GitHub connected, pending preview verification and repository inspection.
+- [x] Transfer the complete current application source to `1lamp/family-wallet` on `main`; all 84 exported source files verified byte-for-byte. One-time export, not automatic Git sync or app publishing.
