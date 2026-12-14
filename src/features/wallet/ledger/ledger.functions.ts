@@ -12,12 +12,12 @@ const accountSchema = z.object({
   name: z.string().trim().min(2).max(150),
   bankName: z.string().max(100).default(""),
   accountType: z.enum(["bank", "cash", "wallet", "other"]),
-  initialBalance: z.string().regex(/^\d{1,18}(\.\d{1,2})?$/),
+  initialBalance: z.string().regex(/^\d{1,15}$/),
 });
 
 const transactionSchema = z.object({
   type: z.enum(["income", "expense", "transfer"]),
-  amount: z.string().regex(/^\d{1,18}(\.\d{1,2})?$/).refine((value) => Number(value) > 0, "مبلغ باید بیشتر از صفر باشد."),
+  amount: z.string().regex(/^\d{1,15}$/).refine((value) => Number(value) > 0, "مبلغ باید یک عدد صحیح و بیشتر از صفر باشد."),
   fromAccountId: z.string().nullable(),
   toAccountId: z.string().nullable(),
   description: z.string().trim().max(500).default(""),

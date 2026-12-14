@@ -251,7 +251,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
           </form>
         </DialogContent>
       </Dialog>
-      <style>{`.field{height:42px;width:100%;border:1px solid hsl(var(--border));border-radius:9px;background:hsl(var(--background));padding:0 12px;font:inherit;font-size:14px;outline:none}.field:focus{box-shadow:0 0 0 2px hsl(var(--ring))}`}</style>
+      <style>{`.field{height:42px;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--background);padding:0 12px;font:inherit;font-size:14px;outline:none}.field:focus{box-shadow:0 0 0 2px var(--ring)}`}</style>
     </main>
   );
 }
