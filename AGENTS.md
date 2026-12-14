@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Family Wallet structure
-- Keep the initial visual review client-only and explicitly demo-labeled; this stage must not imply an authenticated or persisted financial ledger.
+- The approved implementation now includes a persisted family ledger for accounts and income/expense/transfers. Keep authoritative financial calculations server-side and never mix demo fixtures into real balances or reports.
 - Group wallet fixtures and preview rules in `src/features/wallet`, reusable financial presentation in `src/components/finance`, and locale formatting in `src/lib`; separation prevents financial logic from becoming view-specific.
 - Keep financial classification outside UI components and authoritative ledger calculations server-side; transfers and investment operations must not be mistaken for consumption flow.
 - Keep navigation to review-stage summaries in accessible dialogs until full section pages are approved; do not add links to missing routes.
