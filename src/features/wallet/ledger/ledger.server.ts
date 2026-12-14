@@ -72,8 +72,26 @@ export async function getWalletSnapshot() {
   }
 
   const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
-  const monthRows = ledgerRows.filter((row) => String(row.transactionDate).slice(0, 10) >= monthStart);
+  const monthRows = ledgerRows.filter((row) => String(row.transactionDate).slice(0, 10) >= monthStart && String(row.transactionDate).slice(0, 10) <= todayKey);
+  const trendBuckets = new Map<string, { month: string; income: number; expense: number }>();
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date(today.getFullYear(), today.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    trendBuckets.set(key, {
+      month: new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "short" }).format(new Date(date.getFullYear(), date.getMonth(), 15)),
+      income: 0,
+      expense: 0,
+    });
+  }
+  for (const row of ledgerRows) {
+    const key = String(row.transactionDate).slice(0, 7);
+    const bucket = trendBuckets.get(key);
+    if (!bucket) continue;
+    if (row.type === "income") bucket.income += Number(row.amount);
+    if (row.type === "expense") bucket.expense += Number(row.amount);
+  }
   const monthlyIncome = monthRows.reduce((sum, row) => sum + (row.type === "income" ? Number(row.amount) : 0), 0);
   const monthlyExpense = monthRows.reduce((sum, row) => sum + (row.type === "expense" ? Number(row.amount) : 0), 0);
 
@@ -90,6 +108,7 @@ export async function getWalletSnapshot() {
       amount: String(row.amount),
       transactionDate: String(row.transactionDate).slice(0, 10),
     })),
+    trend: [...trendBuckets.values()],
     totals: {
       balance: mappedAccounts.reduce((sum, account) => sum + account.balance, 0),
       income: monthlyIncome,

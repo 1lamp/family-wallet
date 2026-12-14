@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Landmark, Plus, Wallet } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
@@ -135,11 +136,29 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
           </div>
         </header>
 
+        {error && !dialog ? <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</p> : null}
+
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric icon={<Wallet className="h-5 w-5" />} label="موجودی کل حساب‌ها" value={money(snapshot.totals.balance)} />
           <Metric icon={<ArrowDownLeft className="h-5 w-5" />} label="درآمد ماه جاری" value={money(snapshot.totals.income)} />
           <Metric icon={<ArrowUpRight className="h-5 w-5" />} label="هزینه ماه جاری" value={money(snapshot.totals.expense)} />
           <Metric icon={<ArrowLeftRight className="h-5 w-5" />} label="خالص جریان ماه" value={money(snapshot.totals.netFlow)} />
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-card/75 p-4 shadow-xl shadow-primary/5 backdrop-blur-xl md:p-6">
+          <div className="mb-4"><h2 className="text-lg font-semibold">روند شش‌ماهه درآمد و هزینه</h2><p className="text-sm text-muted-foreground">بر اساس تراکنش‌های واقعی ثبت‌شده؛ انتقال بین حساب‌ها در این نمودار محاسبه نمی‌شود.</p></div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={snapshot.trend} margin={{ top: 8, right: 8, left: 8, bottom: 4 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+                <YAxis axisLine={false} tickLine={false} width={52} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickFormatter={(value: number) => faNumber(Math.round(value / 1000000)) + "م"} />
+                <Tooltip formatter={(value) => money(Number(value))} />
+                <Bar dataKey="income" name="درآمد" fill="var(--primary)" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="expense" name="هزینه" fill="var(--chart-comparison)" radius={[5, 5, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </section>
 
         <section className="rounded-2xl border border-white/10 bg-card/75 p-4 shadow-xl shadow-primary/5 backdrop-blur-xl md:p-6">
