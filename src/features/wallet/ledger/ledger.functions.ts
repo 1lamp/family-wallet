@@ -22,7 +22,7 @@ const transactionSchema = z.object({
   toAccountId: z.string().nullable(),
   description: z.string().trim().max(500).default(""),
   category: z.string().trim().max(100).default(""),
-  performedBy: z.string().trim().max(100).default(""),
+  performedBy: z.string().trim().min(2, "نام ثبت‌کننده را وارد کنید.").max(100),
   transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 }).superRefine((value, context) => {
   if (value.type === "income" && !value.toAccountId) context.addIssue({ code: "custom", path: ["toAccountId"], message: "حساب مقصد را انتخاب کنید." });

@@ -56,7 +56,7 @@ export async function getWalletSnapshot() {
       .limit(100),
   ]);
 
-  const balances = new Map(accountRows.map((account) => [account.id, Number(account.initialBalance)]));
+  const balances = new Map<string, number>(accountRows.map((account) => [account.id, Number(account.initialBalance)] as const));
   for (const row of ledgerRows) {
     const amount = Number(row.amount);
     if (row.type === "income" && row.toAccountId) {
