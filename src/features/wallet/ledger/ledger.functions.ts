@@ -4,6 +4,7 @@ import {
   addLedgerTransaction,
   addWalletAccount,
   archiveWalletAccount,
+  updateWalletAccount,
   getWalletSnapshot,
 } from "./ledger.server";
 
@@ -37,6 +38,15 @@ export const getWalletSnapshotFn = createServerFn({ method: "GET" }).handler(asy
 export const createWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(accountSchema)
   .handler(async ({ data }) => addWalletAccount(data));
+
+export const updateWalletAccountFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(2).max(150),
+    bankName: z.string().max(100).default(""),
+    accountType: z.enum(["bank", "cash", "wallet", "other"]),
+  }))
+  .handler(async ({ data }) => updateWalletAccount(data.id, data));
 
 export const archiveWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))

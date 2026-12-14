@@ -9,6 +9,7 @@ import {
   archiveWalletAccountFn,
   createLedgerTransactionFn,
   createWalletAccountFn,
+  updateWalletAccountFn,
 } from "./ledger/ledger.functions";
 
 type AccountType = "bank" | "cash" | "wallet" | "other";
@@ -33,6 +34,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [accountDraft, setAccountDraft] = useState({
     name: "", bankName: "", accountType: "bank" as AccountType, initialBalance: "0",
   });
@@ -50,13 +52,26 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
     await router.invalidate();
   }
 
+  function openAccountEditor(account?: WalletSnapshot["accounts"][number]) {
+    setError("");
+    setEditingAccountId(account?.id ?? null);
+    setAccountDraft(account ? { name: account.name, bankName: account.bankName ?? "", accountType: account.accountType as AccountType, initialBalance: account.initialBalance } : { name: "", bankName: "", accountType: "bank", initialBalance: "0" });
+    setDialog("account");
+  }
+
   async function saveAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await createWalletAccountFn({ data: accountDraft });
+      if (editingAccountId) {
+        await updateWalletAccountFn({ data: { id: editingAccountId, name: accountDraft.name, bankName: accountDraft.bankName, accountType: accountDraft.accountType } });
+      } else {
+        const initialBalance = accountDraft.initialBalance.replace(/[٬,\\s]/g, "").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+        await createWalletAccountFn({ data: { ...accountDraft, initialBalance } });
+      }
       setDialog(null);
+      setEditingAccountId(null);
       setAccountDraft({ name: "", bankName: "", accountType: "bank", initialBalance: "0" });
       await refresh();
     } catch (cause) {
@@ -106,7 +121,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
 
   const accounts = snapshot.accounts;
   return (
-    <main dir="rtl" className="min-h-screen bg-background px-4 py-6 text-foreground md:px-8">
+    <main dir="rtl" className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 px-4 py-6 text-foreground md:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -115,7 +130,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
             <p className="mt-2 text-sm text-muted-foreground">اطلاعات این صفحه از حساب‌ها و تراکنش‌های ذخیره‌شده در پایگاه داده خوانده می‌شود.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => { setError(""); setDialog("account"); }}><Plus className="ml-2 h-4 w-4" />حساب جدید</Button>
+            <Button onClick={() => openAccountEditor()}><Plus className="ml-2 h-4 w-4" />حساب جدید</Button>
             <Button variant="outline" onClick={() => { setError(""); setDialog("transaction"); }} disabled={accounts.length === 0}><ArrowLeftRight className="ml-2 h-4 w-4" />ثبت تراکنش</Button>
           </div>
         </header>
@@ -127,7 +142,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
           <Metric icon={<ArrowLeftRight className="h-5 w-5" />} label="خالص جریان ماه" value={money(snapshot.totals.netFlow)} />
         </section>
 
-        <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-6">
+        <section className="rounded-2xl border border-white/10 bg-card/75 p-4 shadow-xl shadow-primary/5 backdrop-blur-xl md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="text-lg font-semibold">حساب‌های فعال</h2><p className="text-sm text-muted-foreground">موجودی هر حساب با احتساب تراکنش‌های ثبت‌شده محاسبه می‌شود.</p></div>
             <span className="rounded-full bg-muted px-3 py-1 text-sm">{faNumber(accounts.length)} حساب</span>
@@ -137,15 +152,15 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
               <Landmark className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
               <p className="font-medium">هنوز حسابی ثبت نکرده‌ای.</p>
               <p className="mt-1 text-sm text-muted-foreground">اولین حساب بانکی یا وجه نقد خانواده را اضافه کن.</p>
-              <Button className="mt-4" onClick={() => setDialog("account")}><Plus className="ml-2 h-4 w-4" />افزودن اولین حساب</Button>
+              <Button className="mt-4" onClick={() => openAccountEditor()}><Plus className="ml-2 h-4 w-4" />افزودن اولین حساب</Button>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {accounts.map((account) => (
-                <article key={account.id} className="rounded-xl border bg-background/70 p-4">
+                <article key={account.id} className="rounded-xl border border-white/10 bg-background/55 p-4 backdrop-blur-md">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2"><span className="rounded-lg bg-primary/10 p-2 text-primary"><Landmark className="h-5 w-5" /></span><div><h3 className="font-semibold">{account.name}</h3><p className="text-xs text-muted-foreground">{account.bankName || accountTypeLabels[account.accountType as AccountType]}</p></div></div>
-                    <button className="text-xs text-muted-foreground hover:text-destructive" onClick={() => void archiveAccount(account.id)} disabled={busy}>غیرفعال‌سازی</button>
+                    <div className="flex gap-3"><button className="text-xs text-primary hover:underline" onClick={() => openAccountEditor(account)}>ویرایش</button><button className="text-xs text-muted-foreground hover:text-destructive" onClick={() => void archiveAccount(account.id)} disabled={busy}>غیرفعال‌سازی</button></div>
                   </div>
                   <p className="mt-5 text-xl font-bold tabular-nums">{money(account.balance)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">موجودی اولیه: {money(account.initialBalance)}</p>
@@ -155,7 +170,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
           )}
         </section>
 
-        <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-6">
+        <section className="rounded-2xl border border-white/10 bg-card/75 p-4 shadow-xl shadow-primary/5 backdrop-blur-xl md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="text-lg font-semibold">تراکنش‌های اخیر</h2><p className="text-sm text-muted-foreground">۱۰۰ تراکنش آخر ثبت‌شده در دفتر مالی</p></div>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در تراکنش‌ها..." className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring sm:w-64" />
@@ -186,15 +201,15 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
 
       <Dialog open={dialog === "account"} onOpenChange={(open) => { if (!open) setDialog(null); }}>
         <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogTitle>افزودن حساب جدید</DialogTitle>
-          <DialogDescription>اطلاعات حساب و موجودی اولیه را وارد کن. موجودی اولیه نقطه شروع محاسبات این حساب است.</DialogDescription>
+          <DialogTitle>{editingAccountId ? "ویرایش حساب" : "افزودن حساب جدید"}</DialogTitle>
+          <DialogDescription>{editingAccountId ? "مشخصات نمایشی حساب را ویرایش کن. موجودی اولیه برای حفظ سوابق تغییر نمی‌کند." : "اطلاعات حساب و موجودی اولیه را وارد کن. موجودی اولیه نقطه شروع محاسبات این حساب است."}</DialogDescription>
           <form onSubmit={saveAccount} className="mt-4 grid gap-3">
             <Field label="نام نمایشی حساب"><input required minLength={2} maxLength={150} value={accountDraft.name} onChange={(e) => setAccountDraft({ ...accountDraft, name: e.target.value })} placeholder="مثلاً بانک سامان بهنام" className="field" /></Field>
             <Field label="نام بانک (اختیاری)"><input maxLength={100} value={accountDraft.bankName} onChange={(e) => setAccountDraft({ ...accountDraft, bankName: e.target.value })} placeholder="مثلاً بانک سامان" className="field" /></Field>
             <Field label="نوع حساب"><select value={accountDraft.accountType} onChange={(e) => setAccountDraft({ ...accountDraft, accountType: e.target.value as AccountType })} className="field"><option value="bank">حساب بانکی</option><option value="cash">وجه نقد</option><option value="wallet">کیف پول</option><option value="other">سایر</option></select></Field>
-            <Field label="موجودی اولیه (تومان)"><input required inputMode="decimal" value={accountDraft.initialBalance} onChange={(e) => setAccountDraft({ ...accountDraft, initialBalance: e.target.value })} className="field" placeholder="مثلاً 25000000" /></Field>
+            {!editingAccountId ? <Field label="موجودی اولیه (تومان)"><input required inputMode="decimal" value={accountDraft.initialBalance} onChange={(e) => setAccountDraft({ ...accountDraft, initialBalance: e.target.value })} className="field" placeholder="مثلاً 25000000" /></Field> : <p className="text-xs text-muted-foreground">موجودی اولیه تغییر نمی‌کند تا سوابق مالی و محاسبات قبلی دست‌نخورده بماند.</p>}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
-            <Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : "ذخیره حساب"}</Button>
+            <Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : editingAccountId ? "ذخیره تغییرات" : "ذخیره حساب"}</Button>
           </form>
         </DialogContent>
       </Dialog>

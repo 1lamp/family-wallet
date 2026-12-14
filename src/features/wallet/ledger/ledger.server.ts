@@ -117,6 +117,19 @@ export async function addWalletAccount(input: {
   return { id };
 }
 
+export async function updateWalletAccount(id: string, input: {
+  name: string;
+  bankName: string;
+  accountType: "bank" | "cash" | "wallet" | "other";
+}) {
+  await db.update(accounts).set({
+    name: input.name.trim(),
+    bankName: input.bankName.trim() || null,
+    accountType: input.accountType,
+  }).where(and(eq(accounts.id, id), eq(accounts.isActive, true)));
+  return { success: true };
+}
+
 export async function archiveWalletAccount(id: string) {
   const [account] = await db.select({ initialBalance: accounts.initialBalance })
     .from(accounts).where(eq(accounts.id, id)).limit(1);

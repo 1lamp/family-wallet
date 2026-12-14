@@ -16,7 +16,7 @@
 
 ## Approved stage 3 — real accounts and cash ledger
 - [x] Replace the dashboard route's sample accounts with MySQL-backed account data.
-- [x] Add account creation and safe archival while preserving historical ledger references.
+- [x] Add account creation, metadata editing, and safe archival while preserving historical ledger references.
 - [x] Persist income, expense, and transfer transactions with transaction date, category, and family member attribution.
 - [x] Calculate account balances and current-month cash flow from stored ledger entries; empty database shows zero/empty states.
 - [ ] Verify database migration state, build, and end-to-end flows locally before merge.
