@@ -1,13 +1,10 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { WalletDashboard } from "@/features/wallet/dashboard";
-import { getAccounts } from "@/features/wallet/accounts/accounts.functions";
+import { previewWalletAccounts } from "@/features/wallet/demo-data";
 
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const accounts = await getAccounts();
-    return { accounts };
-  },
+  loader: () => ({ accounts: previewWalletAccounts }),
   head: () => ({
     meta: [
       { title: "داشبورد خانواده | Family Wallet" },

@@ -8,6 +8,14 @@ export const demoAccounts = [
   { id: 'sepah-behnam', bank: 'بانک سپه', holder: 'بهنام', balance: 62_400_000, type: 'جاری', mark: 'سپه', tone: 'bank-amber', lastDate: '2026-12-05' },
   { id: 'pasargad-mahdieh', bank: 'بانک پاسارگاد', holder: 'مهدیه', balance: 37_300_000, type: 'پس‌انداز', mark: 'پ', tone: 'bank-teal', lastDate: '2026-12-04' },
 ];
+export const previewWalletAccounts = demoAccounts.map((account) => ({
+  id: account.id,
+  name: `${account.bank} — ${account.holder}`,
+  bankName: account.bank,
+  accountType: "bank" as const,
+  initialBalance: String(account.balance),
+}));
+
 export const demoTransactions: PreviewTransaction[] = [
   { id: 'demo-1', description: 'خرید هفتگی خانه', amount: 2_450_000, type: 'expense', category: 'خرید و مواد غذایی', account: 'saman-behnam', actor: 'بهنام', date: '2026-12-07' },
   { id: 'demo-2', description: 'حقوق آذر ماه', amount: 48_000_000, type: 'income', category: 'حقوق و دستمزد', account: 'saman-mahdieh', actor: 'مهدیه', date: '2026-12-06' },
