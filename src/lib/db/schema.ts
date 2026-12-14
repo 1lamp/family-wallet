@@ -1,0 +1,305 @@
+import {
+  mysqlTable,
+  varchar,
+  decimal,
+  text,
+  boolean,
+  timestamp,
+  date,
+  mysqlEnum,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/mysql-core";
+
+// اعضای خانواده
+export const familyMembers = mysqlTable("family_members", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// حساب‌های مالی
+export const accounts = mysqlTable("accounts", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  name: varchar("name", { length: 150 }).notNull(),
+  bankName: varchar("bank_name", { length: 100 }),
+  accountType: mysqlEnum("account_type", [
+    "bank",
+    "cash",
+    "wallet",
+    "other",
+  ]).notNull(),
+  initialBalance: decimal("initial_balance", {
+    precision: 20,
+    scale: 2,
+  }).notNull().default("0"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// دسته‌بندی‌ها
+export const categories = mysqlTable("categories", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  type: mysqlEnum("type", [
+    "income",
+    "expense",
+  ]).notNull(),
+  color: varchar("color", { length: 30 }),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+// تراکنش‌های مالی
+export const transactions = mysqlTable(
+  "transactions",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+
+    type: mysqlEnum("type", [
+      "income",
+      "expense",
+      "transfer",
+      "adjustment",
+      "asset_buy",
+      "asset_sell",
+    ]).notNull(),
+
+    amount: decimal("amount", {
+      precision: 20,
+      scale: 2,
+    }).notNull(),
+
+    fromAccountId: varchar("from_account_id", { length: 36 })
+      .references(() => accounts.id, { onDelete: "restrict" }),
+      
+    toAccountId: varchar("to_account_id", { length: 36 })
+      .references(() => accounts.id, { onDelete: "restrict" }),
+
+    categoryId: varchar("category_id", { length: 36 })
+      .references(() => categories.id, { onDelete: "restrict" }),
+
+    performedById: varchar("performed_by_id", { length: 36 })
+      .references(() => familyMembers.id, { onDelete: "restrict" }),
+
+    description: text("description"),
+
+    transactionDate: date("transaction_date").notNull(),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("transactions_date_idx").on(table.transactionDate),
+    index("transactions_type_idx").on(table.type),
+    index("transactions_from_account_idx").on(table.fromAccountId),
+    index("transactions_to_account_idx").on(table.toAccountId),
+  ],
+);
+
+// فهرست دارایی‌های خانواده
+export const assets = mysqlTable("assets", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+
+  name: varchar("name", { length: 150 }).notNull(),
+
+  symbol: varchar("symbol", { length: 50 }),
+
+  type: mysqlEnum("type", [
+    "gold",
+    "fund",
+    "stock",
+    "currency",
+    "other",
+  ]).notNull(),
+
+  unit: varchar("unit", { length: 30 }).notNull(),
+
+  purity: decimal("purity", {
+    precision: 8,
+    scale: 4,
+  }),
+
+  isActive: boolean("is_active").notNull().default(true),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// خرید و فروش دارایی‌ها
+export const assetTransactions = mysqlTable(
+  "asset_transactions",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+
+    assetId: varchar("asset_id", { length: 36 })
+      .notNull()
+      .references(() => assets.id, { onDelete: "restrict" }),
+
+    type: mysqlEnum("type", [
+      "buy",
+      "sell",
+    ]).notNull(),
+
+    quantity: decimal("quantity", {
+      precision: 24,
+      scale: 8,
+    }).notNull(),
+
+    unitPrice: decimal("unit_price", {
+      precision: 24,
+      scale: 2,
+    }).notNull(),
+
+    fee: decimal("fee", {
+      precision: 20,
+      scale: 2,
+    }).notNull().default("0"),
+
+    ledgerTransactionId: varchar("ledger_transaction_id", { length: 36 })
+      .notNull()
+      .references(() => transactions.id, { onDelete: "restrict" }),
+
+    performedById: varchar("performed_by_id", { length: 36 })
+      .references(() => familyMembers.id, { onDelete: "restrict" }),
+
+    transactionDate: date("transaction_date").notNull(),
+
+    description: text("description"),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("asset_transactions_asset_idx").on(table.assetId),
+    index("asset_transactions_date_idx").on(table.transactionDate),
+    uniqueIndex("asset_transactions_ledger_unique").on(
+      table.ledgerTransactionId,
+    ),
+  ],
+);
+
+// منابع دریافت قیمت
+export const priceSources = mysqlTable("price_sources", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+
+  name: varchar("name", { length: 150 }).notNull(),
+
+  url: varchar("url", { length: 500 }),
+
+  isActive: boolean("is_active").notNull().default(true),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// تاریخچه قیمت دارایی‌ها
+export const assetPrices = mysqlTable(
+  "asset_prices",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+
+    assetId: varchar("asset_id", { length: 36 })
+      .notNull()
+      .references(() => assets.id, { onDelete: "restrict" }),
+
+    sourceId: varchar("source_id", { length: 36 })
+      .references(() => priceSources.id, { onDelete: "restrict" }),
+
+    price: decimal("price", {
+      precision: 24,
+      scale: 2,
+    }).notNull(),
+
+    recordedAt: timestamp("recorded_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("asset_prices_asset_date_idx").on(
+      table.assetId,
+      table.recordedAt,
+    ),
+  ],
+);
+
+// بدهی‌ها و طلب‌های خانواده
+export const debts = mysqlTable(
+  "debts",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+
+    title: varchar("title", { length: 150 }).notNull(),
+
+    type: mysqlEnum("type", [
+      "payable",
+      "receivable",
+    ]).notNull(),
+
+    personName: varchar("person_name", { length: 150 }),
+
+    totalAmount: decimal("total_amount", {
+      precision: 20,
+      scale: 2,
+    }).notNull(),
+
+    remainingAmount: decimal("remaining_amount", {
+      precision: 20,
+      scale: 2,
+    }).notNull(),
+
+    startDate: date("start_date").notNull(),
+
+    dueDate: date("due_date"),
+
+    status: mysqlEnum("status", [
+      "active",
+      "settled",
+      "cancelled",
+    ]).notNull().default("active"),
+
+    description: text("description"),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("debts_type_idx").on(table.type),
+    index("debts_status_idx").on(table.status),
+    index("debts_due_date_idx").on(table.dueDate),
+  ],
+);
+
+// اقساط بدهی و وام
+export const debtInstallments = mysqlTable(
+  "debt_installments",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+
+    debtId: varchar("debt_id", { length: 36 })
+      .notNull()
+      .references(() => debts.id, { onDelete: "restrict" }),
+
+    amount: decimal("amount", {
+      precision: 20,
+      scale: 2,
+    }).notNull(),
+
+    dueDate: date("due_date").notNull(),
+
+    paidAt: timestamp("paid_at"),
+
+    status: mysqlEnum("status", [
+      "pending",
+      "paid",
+      "overdue",
+    ]).notNull().default("pending"),
+
+    ledgerTransactionId: varchar("ledger_transaction_id", {
+      length: 36,
+    }).references(() => transactions.id, {
+      onDelete: "restrict",
+    }),
+
+    description: text("description"),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("debt_installments_debt_idx").on(table.debtId),
+    index("debt_installments_due_date_idx").on(table.dueDate),
+  ],
+);
