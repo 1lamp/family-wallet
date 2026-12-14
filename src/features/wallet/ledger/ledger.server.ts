@@ -1,0 +1,197 @@
+import { and, desc, eq, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
+import { db } from "@/lib/db";
+import {
+  accounts,
+  categories,
+  familyMembers,
+  transactions,
+} from "@/lib/db/schema";
+
+export type WalletSnapshot = Awaited<ReturnType<typeof getWalletSnapshot>>;
+
+export async function getWalletSnapshot() {
+  const fromAccount = alias(accounts, "from_account");
+  const toAccount = alias(accounts, "to_account");
+
+  const [accountRows, ledgerRows, recentRows] = await Promise.all([
+    db
+      .select({
+        id: accounts.id,
+        name: accounts.name,
+        bankName: accounts.bankName,
+        accountType: accounts.accountType,
+        initialBalance: accounts.initialBalance,
+      })
+      .from(accounts)
+      .where(eq(accounts.isActive, true))
+      .orderBy(desc(accounts.createdAt)),
+    db.select({
+      type: transactions.type,
+      amount: transactions.amount,
+      fromAccountId: transactions.fromAccountId,
+      toAccountId: transactions.toAccountId,
+      transactionDate: transactions.transactionDate,
+    }).from(transactions),
+    db
+      .select({
+        id: transactions.id,
+        type: transactions.type,
+        amount: transactions.amount,
+        description: transactions.description,
+        transactionDate: transactions.transactionDate,
+        fromAccountId: transactions.fromAccountId,
+        toAccountId: transactions.toAccountId,
+        fromAccountName: fromAccount.name,
+        toAccountName: toAccount.name,
+        actor: familyMembers.name,
+        category: categories.name,
+      })
+      .from(transactions)
+      .leftJoin(fromAccount, eq(transactions.fromAccountId, fromAccount.id))
+      .leftJoin(toAccount, eq(transactions.toAccountId, toAccount.id))
+      .leftJoin(familyMembers, eq(transactions.performedById, familyMembers.id))
+      .leftJoin(categories, eq(transactions.categoryId, categories.id))
+      .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
+      .limit(100),
+  ]);
+
+  const balances = new Map(accountRows.map((account) => [account.id, Number(account.initialBalance)]));
+  for (const row of ledgerRows) {
+    const amount = Number(row.amount);
+    if (row.type === "income" && row.toAccountId) {
+      balances.set(row.toAccountId, (balances.get(row.toAccountId) ?? 0) + amount);
+    } else if (row.type === "expense" && row.fromAccountId) {
+      balances.set(row.fromAccountId, (balances.get(row.fromAccountId) ?? 0) - amount);
+    } else if (row.type === "transfer") {
+      if (row.fromAccountId) balances.set(row.fromAccountId, (balances.get(row.fromAccountId) ?? 0) - amount);
+      if (row.toAccountId) balances.set(row.toAccountId, (balances.get(row.toAccountId) ?? 0) + amount);
+    } else if (row.type === "adjustment" && row.toAccountId) {
+      balances.set(row.toAccountId, (balances.get(row.toAccountId) ?? 0) + amount);
+    }
+  }
+
+  const today = new Date();
+  const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
+  const monthRows = ledgerRows.filter((row) => String(row.transactionDate).slice(0, 10) >= monthStart);
+  const monthlyIncome = monthRows.reduce((sum, row) => sum + (row.type === "income" ? Number(row.amount) : 0), 0);
+  const monthlyExpense = monthRows.reduce((sum, row) => sum + (row.type === "expense" ? Number(row.amount) : 0), 0);
+
+  const mappedAccounts = accountRows.map((account) => ({
+    ...account,
+    initialBalance: String(account.initialBalance),
+    balance: balances.get(account.id) ?? 0,
+  }));
+
+  return {
+    accounts: mappedAccounts,
+    transactions: recentRows.map((row) => ({
+      ...row,
+      amount: String(row.amount),
+      transactionDate: String(row.transactionDate).slice(0, 10),
+    })),
+    totals: {
+      balance: mappedAccounts.reduce((sum, account) => sum + account.balance, 0),
+      income: monthlyIncome,
+      expense: monthlyExpense,
+      netFlow: monthlyIncome - monthlyExpense,
+    },
+  };
+}
+
+export async function addWalletAccount(input: {
+  name: string;
+  bankName: string;
+  accountType: "bank" | "cash" | "wallet" | "other";
+  initialBalance: string;
+}) {
+  const id = crypto.randomUUID();
+  await db.insert(accounts).values({
+    id,
+    name: input.name.trim(),
+    bankName: input.bankName.trim() || null,
+    accountType: input.accountType,
+    initialBalance: input.initialBalance,
+    isActive: true,
+  });
+  return { id };
+}
+
+export async function archiveWalletAccount(id: string) {
+  const [account] = await db.select({ initialBalance: accounts.initialBalance })
+    .from(accounts).where(eq(accounts.id, id)).limit(1);
+  if (!account) throw new Error("حساب پیدا نشد.");
+  const rows = await db.select({
+    type: transactions.type,
+    amount: transactions.amount,
+    fromAccountId: transactions.fromAccountId,
+    toAccountId: transactions.toAccountId,
+  }).from(transactions).where(or(eq(transactions.fromAccountId, id), eq(transactions.toAccountId, id)));
+  let balance = Number(account.initialBalance);
+  for (const row of rows) {
+    const amount = Number(row.amount);
+    if ((row.type === "income" || row.type === "transfer" || row.type === "adjustment") && row.toAccountId === id) balance += amount;
+    if ((row.type === "expense" || row.type === "transfer") && row.fromAccountId === id) balance -= amount;
+  }
+  if (Math.abs(balance) > 0.001) throw new Error("برای حفظ صحت موجودی، ابتدا مانده این حساب را با انتقال به حساب دیگری صفر کن.");
+  await db.update(accounts).set({ isActive: false }).where(eq(accounts.id, id));
+  return { success: true };
+}
+
+export async function addLedgerTransaction(input: {
+  type: "income" | "expense" | "transfer";
+  amount: string;
+  fromAccountId: string | null;
+  toAccountId: string | null;
+  description: string;
+  category: string;
+  performedBy: string;
+  transactionDate: string;
+}) {
+  const id = crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    const accountIds = [input.fromAccountId, input.toAccountId].filter((value): value is string => Boolean(value));
+    const validAccounts = accountIds.length
+      ? await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.isActive, true)))
+      : [];
+    const validIds = new Set(validAccounts.map((account) => account.id));
+    if (accountIds.some((accountId) => !validIds.has(accountId))) {
+      throw new Error("یکی از حساب‌های انتخاب‌شده فعال یا معتبر نیست.");
+    }
+
+    let performedById: string | null = null;
+    const actorName = input.performedBy.trim();
+    if (actorName) {
+      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers)
+        .where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
+      performedById = member?.id ?? crypto.randomUUID();
+      if (!member) {
+        await tx.insert(familyMembers).values({ id: performedById, name: actorName, isActive: true });
+      }
+    }
+
+    let categoryId: string | null = null;
+    const categoryName = input.category.trim();
+    if (categoryName && input.type !== "transfer") {
+      const [category] = await tx.select({ id: categories.id }).from(categories)
+        .where(and(eq(categories.name, categoryName), eq(categories.type, input.type))).limit(1);
+      categoryId = category?.id ?? crypto.randomUUID();
+      if (!category) {
+        await tx.insert(categories).values({ id: categoryId, name: categoryName, type: input.type, isActive: true });
+      }
+    }
+
+    await tx.insert(transactions).values({
+      id,
+      type: input.type,
+      amount: input.amount,
+      fromAccountId: input.type === "expense" || input.type === "transfer" ? input.fromAccountId : null,
+      toAccountId: input.type === "income" || input.type === "transfer" ? input.toAccountId : null,
+      categoryId,
+      performedById,
+      description: input.description.trim() || null,
+      transactionDate: input.transactionDate,
+    });
+  });
+  return { id };
+}
