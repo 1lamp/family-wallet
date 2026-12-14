@@ -315,3 +315,111 @@ textarea.form-input { min-height: 85px; padding: 11px; resize: vertical; }
   .demo-badge { font-size: 9px; padding: 3px 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } }
+
+
+/* Family Wallet: approved blue / purple / gold palette with subtle glass surfaces */
+:root {
+  --radius: .875rem;
+  --background: oklch(.978 .009 255);
+  --foreground: oklch(.27 .035 258);
+  --card: oklch(.995 .004 255 / .88);
+  --primary: oklch(.54 .16 263);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(.955 .025 286);
+  --secondary-foreground: oklch(.48 .12 285);
+  --muted: oklch(.955 .012 255);
+  --muted-foreground: oklch(.53 .03 257);
+  --accent: oklch(.94 .035 263);
+  --border: oklch(.91 .018 258);
+  --income: oklch(.58 .12 169);
+  --income-soft: oklch(.955 .025 169);
+  --expense: oklch(.59 .16 25);
+  --expense-soft: oklch(.96 .025 25);
+  --warning: oklch(.69 .13 82);
+  --warning-soft: oklch(.97 .03 84);
+  --asset-gold: oklch(.76 .13 82);
+  --asset-fund: oklch(.57 .15 263);
+  --asset-cash: oklch(.65 .12 177);
+  --asset-stock: oklch(.61 .13 296);
+  --asset-receivable: oklch(.78 .025 255);
+  --overlay: oklch(.18 .025 258 / .42);
+  --chart-grid: oklch(.93 .014 258);
+  --chart-comparison: oklch(.78 .025 258);
+  --chart-area: oklch(.58 .15 263 / .11);
+  --shadow-overlay: 0 18px 56px oklch(.28 .05 263 / .12);
+}
+.dark {
+  --background: oklch(.205 .025 258);
+  --foreground: oklch(.94 .012 255);
+  --card: oklch(.255 .03 258 / .9);
+  --primary: oklch(.72 .13 263);
+  --primary-foreground: oklch(.19 .035 258);
+  --secondary: oklch(.32 .045 292);
+  --secondary-foreground: oklch(.82 .09 292);
+  --muted: oklch(.29 .025 258);
+  --muted-foreground: oklch(.72 .025 258);
+  --accent: oklch(.33 .055 263);
+  --border: oklch(.36 .03 258);
+  --income: oklch(.74 .11 169);
+  --income-soft: oklch(.30 .04 169);
+  --expense: oklch(.76 .12 25);
+  --expense-soft: oklch(.31 .045 25);
+  --warning: oklch(.79 .12 82);
+  --warning-soft: oklch(.33 .04 84);
+  --asset-gold: oklch(.79 .12 82);
+  --asset-fund: oklch(.72 .13 263);
+  --asset-cash: oklch(.73 .11 177);
+  --asset-stock: oklch(.74 .12 296);
+  --asset-receivable: oklch(.62 .025 255);
+  --overlay: oklch(.08 .02 258 / .62);
+  --chart-grid: oklch(.34 .025 258);
+  --chart-comparison: oklch(.53 .03 258);
+  --chart-area: oklch(.72 .13 263 / .13);
+  --shadow-overlay: 0 20px 60px oklch(.05 .02 258 / .38);
+}
+
+/* Balanced density: clear separation without oversized or overly decorative cards. */
+.wallet-sidebar,
+.wallet-topbar {
+  background: color-mix(in oklch, var(--card) 88%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.wallet-sidebar {
+  box-shadow: -8px 0 30px oklch(.28 .04 263 / .035);
+}
+.metric {
+  border-radius: 13px;
+  background: color-mix(in oklch, var(--card) 94%, var(--primary) 6%);
+  box-shadow: 0 5px 20px oklch(.28 .04 263 / .035);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.metric-featured {
+  background: color-mix(in oklch, var(--card) 90%, var(--primary) 10%);
+  border-color: color-mix(in oklch, var(--primary) 24%, var(--border));
+}
+.analysis-band,
+.activity-band {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 6px 24px oklch(.28 .04 263 / .035);
+  background: color-mix(in oklch, var(--card) 93%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.analysis-band { margin-top: 2px; }
+.activity-band { margin-top: 16px; }
+.planning-section {
+  border-radius: 12px;
+}
+.wallet-dialog {
+  border-radius: 14px;
+}
+@media (max-width: 760px) {
+  .analysis-band,
+  .activity-band {
+    border-radius: 12px;
+  }
+}
