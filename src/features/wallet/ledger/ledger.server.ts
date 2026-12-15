@@ -2,6 +2,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { db } from "@/lib/db";
 import { decryptAccountIdentifier, encryptAccountIdentifier } from "@/features/wallet/accounts/secure-account-data.server";
+import { normalizeDigits } from "@/features/wallet/accounts/bank-directory";
 import {
   accounts,
   categories,
@@ -162,6 +163,8 @@ export async function addWalletAccount(input: {
 }) {
   const id = crypto.randomUUID();
   const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
+  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
+  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
   await db.insert(accounts).values({
@@ -172,9 +175,9 @@ export async function addWalletAccount(input: {
     cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber),
     ibanEncrypted: encryptAccountIdentifier(input.iban),
     accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber),
-    cardLast4: input.cardNumber.replace(/\D/g, "").slice(-4) || null,
-    ibanLast4: input.iban.replace(/\s/g, "").slice(-4) || null,
-    accountNumberLast4: input.accountNumber.replace(/\D/g, "").slice(-4) || null,
+    cardLast4: normalizeDigits(input.cardNumber).replace(/\D/g, "").slice(-4) || null,
+    ibanLast4: normalizeDigits(input.iban).replace(/\s/g, "").slice(-4) || null,
+    accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\D/g, "").slice(-4) || null,
     paymentPriority: input.paymentPriority,
     accountType: input.accountType,
     initialBalance: input.initialBalance,
@@ -198,9 +201,9 @@ export async function updateWalletAccount(id: string, input: {
     name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
     bankName: input.bankName.trim() || null,
     ownerMemberId: input.ownerMemberId,
-    ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: input.cardNumber.replace(/\D/g, "").slice(-4) } : {}),
-    ...(input.iban.trim() ? { ibanEncrypted: encryptAccountIdentifier(input.iban), ibanLast4: input.iban.replace(/\s/g, "").slice(-4) } : {}),
-    ...(input.accountNumber.trim() ? { accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber), accountNumberLast4: input.accountNumber.replace(/\D/g, "").slice(-4) } : {}),
+    ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: normalizeDigits(input.cardNumber).replace(/\D/g, "").slice(-4) } : {}),
+    ...(input.iban.trim() ? { ibanEncrypted: encryptAccountIdentifier(input.iban), ibanLast4: normalizeDigits(input.iban).replace(/\s/g, "").slice(-4) } : {}),
+    ...(input.accountNumber.trim() ? { accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber), accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\D/g, "").slice(-4) } : {}),
     paymentPriority: input.paymentPriority,
     accountType: input.accountType,
   }).where(and(eq(accounts.id, id), eq(accounts.isActive, true)));
