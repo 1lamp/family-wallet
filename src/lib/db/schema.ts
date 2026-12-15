@@ -2,6 +2,7 @@ import {
   mysqlTable,
   varchar,
   decimal,
+  int,
   text,
   boolean,
   timestamp,
@@ -30,6 +31,14 @@ export const accounts = mysqlTable("accounts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   name: varchar("name", { length: 150 }).notNull(),
   bankName: varchar("bank_name", { length: 100 }),
+  ownerMemberId: varchar("owner_member_id", { length: 36 }).references(() => familyMembers.id, { onDelete: "restrict" }),
+  cardNumberEncrypted: text("card_number_encrypted"),
+  ibanEncrypted: text("iban_encrypted"),
+  accountNumberEncrypted: text("account_number_encrypted"),
+  cardLast4: varchar("card_last4", { length: 4 }),
+  ibanLast4: varchar("iban_last4", { length: 4 }),
+  accountNumberLast4: varchar("account_number_last4", { length: 4 }),
+  paymentPriority: int("payment_priority").notNull().default(1),
   accountType: mysqlEnum("account_type", [
     "bank",
     "cash",
@@ -42,7 +51,9 @@ export const accounts = mysqlTable("accounts", {
   }).notNull().default("0"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("accounts_owner_priority_idx").on(table.ownerMemberId, table.paymentPriority),
+]);
 
 // دسته‌بندی‌ها
 export const categories = mysqlTable("categories", {
