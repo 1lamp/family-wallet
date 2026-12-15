@@ -7,6 +7,7 @@ import {
   archiveWalletAccount,
   updateWalletAccount,
   getWalletSnapshot,
+  getWalletAccountIdentifiers,
 } from "./ledger.server";
 
 const accountSchema = z.object({
@@ -63,3 +64,7 @@ export const archiveWalletAccountFn = createServerFn({ method: "POST" })
 export const createLedgerTransactionFn = createServerFn({ method: "POST" })
   .inputValidator(transactionSchema)
   .handler(async ({ data }) => { const user = await requireUser(); return addLedgerTransaction({ ...data, performedById: user.id }); });
+
+export const getWalletAccountIdentifiersFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => { await requireUser(); return getWalletAccountIdentifiers(data.id); });
