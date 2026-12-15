@@ -33,7 +33,7 @@ const transactionSchema = z.object({
   }
 });
 
-export const getWalletSnapshotFn = createServerFn({ method: "GET" }).handler(async () => { await requireUser(); return getWalletSnapshot(); });
+export const getWalletSnapshotFn = createServerFn({ method: "GET" }).handler(async () => { const user = await requireUser(); return getWalletSnapshot(user.id); });
 
 export const createWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(accountSchema)
@@ -42,9 +42,13 @@ export const createWalletAccountFn = createServerFn({ method: "POST" })
 export const updateWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({
     id: z.string().uuid(),
-    name: z.string().trim().min(2).max(150),
-    bankName: z.string().max(100).default(""),
+    bankName: z.string().trim().max(100).default(""),
     accountType: z.enum(["bank", "cash", "wallet", "other"]),
+    ownerMemberId: z.string().uuid().nullable(),
+    cardNumber: z.string().max(32).default(""),
+    iban: z.string().max(40).default(""),
+    accountNumber: z.string().max(40).default(""),
+    paymentPriority: z.number().int().min(1).max(99).default(1),
   }))
   .handler(async ({ data }) => { await requireUser(); return updateWalletAccount(data.id, data); });
 
