@@ -12,7 +12,7 @@ import {
 const accountSchema = z.object({
   bankName: z.string().trim().max(100).default(""),
   accountType: z.enum(["bank", "cash", "wallet", "other"]),
-  initialBalance: z.string().regex(/^\\d{1,15}$/),
+  initialBalance: z.string().regex(/^\d{1,15}$/),
   ownerMemberId: z.string().uuid().nullable(),
   cardNumber: z.string().max(32).default(""),
   iban: z.string().max(40).default(""),
