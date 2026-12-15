@@ -58,7 +58,8 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const toEnglishDigits = (value: string) => value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
 type PlanningSnapshot = Awaited<ReturnType<typeof import("./planning.server").getPlanningSnapshot>>;
-export function WalletDashboard({ snapshot, portfolio, planning }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot; planning: PlanningSnapshot }) {
+type ReportsSnapshot = Awaited<ReturnType<typeof import("./reports.server").getFinancialReports>>;
+export function WalletDashboard({ snapshot, portfolio, planning, reports }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot; planning: PlanningSnapshot; reports: ReportsSnapshot }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
