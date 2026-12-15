@@ -179,15 +179,19 @@ export const assetTransactions = mysqlTable(
 // منابع دریافت قیمت
 export const priceSources = mysqlTable("price_sources", {
   id: varchar("id", { length: 36 }).primaryKey(),
-
+  assetId: varchar("asset_id", { length: 36 })
+    .references(() => assets.id, { onDelete: "restrict" }),
   name: varchar("name", { length: 150 }).notNull(),
-
   url: varchar("url", { length: 500 }),
-
+  jsonPath: varchar("json_path", { length: 255 }).notNull().default("price"),
   isActive: boolean("is_active").notNull().default(true),
-
+  lastFetchedAt: timestamp("last_fetched_at"),
+  lastError: text("last_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("price_sources_asset_idx").on(table.assetId),
+  index("price_sources_active_idx").on(table.isActive),
+]);
 
 // تاریخچه قیمت دارایی‌ها
 export const assetPrices = mysqlTable(
@@ -303,3 +307,48 @@ export const debtInstallments = mysqlTable(
     index("debt_installments_due_date_idx").on(table.dueDate),
   ],
 );
+
+
+// بودجه ماهانه هر دسته هزینه
+export const budgets = mysqlTable("budgets", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  categoryId: varchar("category_id", { length: 36 }).notNull()
+    .references(() => categories.id, { onDelete: "restrict" }),
+  month: varchar("month", { length: 7 }).notNull(),
+  amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("budgets_category_month_unique").on(table.categoryId, table.month),
+  index("budgets_month_idx").on(table.month),
+]);
+
+// هزینه‌های دوره‌ای خانواده
+export const recurringExpenses = mysqlTable("recurring_expenses", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  title: varchar("title", { length: 150 }).notNull(),
+  amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
+  accountId: varchar("account_id", { length: 36 }).notNull()
+    .references(() => accounts.id, { onDelete: "restrict" }),
+  categoryId: varchar("category_id", { length: 36 })
+    .references(() => categories.id, { onDelete: "restrict" }),
+  frequency: mysqlEnum("frequency", ["monthly", "weekly", "yearly"]).notNull().default("monthly"),
+  nextDueDate: date("next_due_date").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("recurring_expenses_due_idx").on(table.nextDueDate),
+  index("recurring_expenses_active_idx").on(table.isActive),
+]);
+
+// اهداف پس‌انداز
+export const savingsGoals = mysqlTable("savings_goals", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  title: varchar("title", { length: 150 }).notNull(),
+  targetAmount: decimal("target_amount", { precision: 20, scale: 2 }).notNull(),
+  currentAmount: decimal("current_amount", { precision: 20, scale: 2 }).notNull().default("0"),
+  targetDate: date("target_date"),
+  status: mysqlEnum("status", ["active", "completed", "paused"]).notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("savings_goals_status_idx").on(table.status),
+]);

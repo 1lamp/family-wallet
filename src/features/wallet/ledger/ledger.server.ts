@@ -16,7 +16,7 @@ function dateKey(value: Date | string | null | undefined): string {
   }
   const raw = String(value);
   const dateOnly = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (dateOnly) return dateOnly[1];
+  if (dateOnly) return dateOnly[1] ?? "";
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
 }
@@ -79,7 +79,9 @@ export async function getWalletSnapshot() {
     } else if (row.type === "transfer") {
       if (row.fromAccountId) balances.set(row.fromAccountId, (balances.get(row.fromAccountId) ?? 0) - amount);
       if (row.toAccountId) balances.set(row.toAccountId, (balances.get(row.toAccountId) ?? 0) + amount);
-    } else if (row.type === "adjustment" && row.toAccountId) {
+    } else if ((row.type === "asset_buy" || row.type === "adjustment") && row.fromAccountId) {
+      balances.set(row.fromAccountId, (balances.get(row.fromAccountId) ?? 0) - amount);
+    } else if ((row.type === "asset_sell" || row.type === "adjustment") && row.toAccountId) {
       balances.set(row.toAccountId, (balances.get(row.toAccountId) ?? 0) + amount);
     }
   }
@@ -178,8 +180,8 @@ export async function archiveWalletAccount(id: string) {
   let balance = Number(account.initialBalance);
   for (const row of rows) {
     const amount = Number(row.amount);
-    if ((row.type === "income" || row.type === "transfer" || row.type === "adjustment") && row.toAccountId === id) balance += amount;
-    if ((row.type === "expense" || row.type === "transfer") && row.fromAccountId === id) balance -= amount;
+    if ((row.type === "income" || row.type === "transfer" || row.type === "asset_sell" || row.type === "adjustment") && row.toAccountId === id) balance += amount;
+    if ((row.type === "expense" || row.type === "transfer" || row.type === "asset_buy" || row.type === "adjustment") && row.fromAccountId === id) balance -= amount;
   }
   if (Math.abs(balance) > 0.001) throw new Error("برای حفظ صحت موجودی، ابتدا مانده این حساب را با انتقال به حساب دیگری صفر کن.");
   await db.update(accounts).set({ isActive: false }).where(eq(accounts.id, id));
@@ -238,7 +240,7 @@ export async function addLedgerTransaction(input: {
       categoryId,
       performedById,
       description: input.description.trim() || null,
-      transactionDate: input.transactionDate,
+      transactionDate: new Date(`${input.transactionDate}T00:00:00.000Z`),
     });
   });
   return { id };

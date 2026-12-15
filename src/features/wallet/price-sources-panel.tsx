@@ -1,0 +1,58 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { listPriceSourcesFn, createPriceSourceFn, fetchPriceSourceFn, setPriceSourceActiveFn } from "./prices.functions";
+
+type AssetOption = { id: string; name: string };
+type Source = Awaited<ReturnType<typeof listPriceSourcesFn>>[number];
+
+export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]; onRefresh: () => Promise<void> }) {
+  const [sources, setSources] = useState<Source[]>([]);
+  const [name, setName] = useState("");
+  const [assetId, setAssetId] = useState(assets[0]?.id ?? "");
+  const [url, setUrl] = useState("");
+  const [jsonPath, setJsonPath] = useState("data.price");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!assetId && assets[0]?.id) setAssetId(assets[0].id);
+  }, [assetId, assets]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listPriceSourcesFn().then((rows) => { if (!cancelled) setSources(rows); })
+      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : "دریافت منابع قیمت ناموفق بود."); });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function reload() {
+    setSources(await listPriceSourcesFn());
+  }
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true); setError("");
+    try { await action(); await reload(); await onRefresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "عملیات انجام نشد."); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="rounded-2xl border p-4 grid gap-3">
+    <div><h3 className="font-semibold">منابع قیمت آنلاین</h3><p className="text-xs text-muted-foreground mt-1">برای هر دارایی می‌توان چند منبع JSON تعریف کرد. مسیر فیلد قیمت مانند data.price است؛ دریافت قیمت فقط با فشردن دکمه انجام می‌شود.</p></div>
+    {assets.length ? <form className="grid md:grid-cols-2 gap-2" onSubmit={(event) => {
+      event.preventDefault();
+      void run(() => createPriceSourceFn({ data: { assetId, name, url, jsonPath } }));
+      setName(""); setUrl("");
+    }}>
+      <label className="form-field">دارایی<select className="form-input" required value={assetId} onChange={(e) => setAssetId(e.target.value)}>{assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label>
+      <label className="form-field">نام منبع<input className="form-input" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً منبع قیمت صندوق"/></label>
+      <label className="form-field md:col-span-2">آدرس API (HTTPS)<input className="form-input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/quote"/></label>
+      <label className="form-field">مسیر JSON قیمت<input className="form-input" required value={jsonPath} onChange={(e) => setJsonPath(e.target.value)} placeholder="data.price"/></label>
+      <div className="flex items-end"><Button type="submit" disabled={busy || !assetId}>افزودن منبع</Button></div>
+    </form> : <p className="text-sm text-muted-foreground">ابتدا یک دارایی تعریف کنید.</p>}
+    {sources.length ? <div className="grid gap-2">{sources.map((source) => <div key={source.id} className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0"><strong className="text-sm">{source.name}</strong><p className="text-xs text-muted-foreground">{source.assetName} · {source.jsonPath} · {source.isActive ? "فعال" : "غیرفعال"}</p><p className="text-xs text-muted-foreground truncate max-w-xl" dir="ltr">{source.url}</p>{source.lastError && <p className="text-xs text-expense mt-1">{source.lastError}</p>}{source.lastFetchedAt && <p className="text-xs text-muted-foreground mt-1">آخرین دریافت: {new Date(source.lastFetchedAt).toLocaleString("fa-IR")}</p>}</div>
+      <div className="flex gap-2"><Button size="sm" disabled={busy || !source.isActive} onClick={() => void run(() => fetchPriceSourceFn({ data: { id: source.id } }))}>دریافت قیمت</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => setPriceSourceActiveFn({ data: { id: source.id, isActive: !source.isActive } }))}>{source.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</Button></div>
+    </div>)}</div> : <p className="text-sm text-muted-foreground">هنوز منبعی تعریف نشده است.</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <p className="text-xs text-muted-foreground">فقط دامنه‌های HTTPS که در PRICE_SOURCE_ALLOWED_HOSTS سرور مجاز شده‌اند پذیرفته می‌شوند. قیمت دستی همچنان به‌عنوان روش جایگزین در دسترس است.</p>
+  </section>;
+}
