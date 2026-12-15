@@ -1,7 +1,7 @@
 
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts } from "@/lib/db/schema";
+import { accounts, familyMembers } from "@/lib/db/schema";
 
 export async function listAccounts() {
   const rows = await db
@@ -9,6 +9,11 @@ export async function listAccounts() {
       id: accounts.id,
       name: accounts.name,
       bankName: accounts.bankName,
+      ownerMemberId: accounts.ownerMemberId,
+      cardLast4: accounts.cardLast4,
+      ibanLast4: accounts.ibanLast4,
+      accountNumberLast4: accounts.accountNumberLast4,
+      paymentPriority: accounts.paymentPriority,
       accountType: accounts.accountType,
       initialBalance: accounts.initialBalance,
     })
