@@ -32,12 +32,16 @@ const accountSchema = z.object({
 const transactionSchema = z.object({
   type: z.enum(["income", "expense", "transfer"]),
   amount: z.string().regex(/^\d{1,15}$/).refine((value) => Number(value) > 0, "مبلغ باید یک عدد صحیح و بیشتر از صفر باشد."),
+  feeAmount: z.string().regex(/^\d{1,15}$/).default("0"),
+  isBankTransfer: z.boolean().default(false),
   fromAccountId: z.string().nullable(),
   toAccountId: z.string().nullable(),
   description: z.string().trim().max(500).default(""),
   categoryId: z.string().uuid().nullable(),
   transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 }).superRefine((value, context) => {
+  if (value.type !== "expense" && (value.isBankTransfer || Number(value.feeAmount) > 0)) context.addIssue({ code: "custom", path: ["feeAmount"], message: "کارمزد انتقال بانکی فقط برای هزینه قابل ثبت است." });
+  if (!value.isBankTransfer && Number(value.feeAmount) > 0) context.addIssue({ code: "custom", path: ["feeAmount"], message: "برای ثبت کارمزد، گزینه انتقال بانکی را فعال کنید." });
   if (value.type === "income" && !value.toAccountId) context.addIssue({ code: "custom", path: ["toAccountId"], message: "حساب مقصد را انتخاب کنید." });
   if (value.type === "expense" && !value.fromAccountId) context.addIssue({ code: "custom", path: ["fromAccountId"], message: "حساب پرداخت را انتخاب کنید." });
   if (value.type === "transfer") {
