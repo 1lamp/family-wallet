@@ -15,6 +15,13 @@
       "when": 1797332400000,
       "tag": "0001_family_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797336000000,
+      "tag": "0002_configurable_price_sources",
+      "breakpoints": true
     }
   ]
 }

@@ -179,15 +179,19 @@ export const assetTransactions = mysqlTable(
 // منابع دریافت قیمت
 export const priceSources = mysqlTable("price_sources", {
   id: varchar("id", { length: 36 }).primaryKey(),
-
+  assetId: varchar("asset_id", { length: 36 })
+    .references(() => assets.id, { onDelete: "restrict" }),
   name: varchar("name", { length: 150 }).notNull(),
-
-  url: varchar("url", { length: 500 }),
-
+  url: varchar("url", { length: 500 }).notNull(),
+  jsonPath: varchar("json_path", { length: 255 }).notNull().default("price"),
   isActive: boolean("is_active").notNull().default(true),
-
+  lastFetchedAt: timestamp("last_fetched_at"),
+  lastError: text("last_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("price_sources_asset_idx").on(table.assetId),
+  index("price_sources_active_idx").on(table.isActive),
+]);
 
 // تاریخچه قیمت دارایی‌ها
 export const assetPrices = mysqlTable(

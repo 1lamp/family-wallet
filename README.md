@@ -1,35 +1,42 @@
 # Family Wallet — کیف پول خانواده
 
-A Persian-first, RTL family finance design preview built with React 19, TypeScript, TanStack Start, Tailwind CSS v4, shadcn/Radix and Recharts.
+اپلیکیشن مدیریت مالی خانواده با رابط فارسی و RTL، React 19، TypeScript، TanStack Start، Tailwind CSS v4، shadcn/Radix، Recharts، Drizzle ORM و MySQL.
 
-## Current scope
+## قابلیت‌ها
+- حساب‌های بانکی و دفتر تراکنش خانواده
+- دارایی‌ها، طلا، صندوق، سهام، ارز و محاسبه بهای تمام‌شده
+- بدهی‌ها، مطالبات و اقساط
+- بودجه، اهداف پس‌انداز و هزینه‌های دوره‌ای
+- گزارش‌های مالی و جستجوی تراکنش‌ها
+- تعریف چند منبع قیمت JSON برای هر دارایی و ثبت تاریخچه قیمت
 
-- Shared-family dashboard with sample net worth, bank accounts, investments, monthly income/expenses, budgets and goals.
-- Responsive desktop/mobile navigation, Persian numerals, Toman amounts and Jalali date display.
-- Searchable sample transactions, account details, asset allocation and light/dark appearance settings.
-- Contextual transaction preview with validation, editable review and explicit confirmation.
+## راه‌اندازی محلی
+Node.js 22+ و MySQL لازم است. متغیرهای اتصال دیتابیس را در .env تنظیم کنید:
 
-**All financial records are labeled demo data.** This version does not authenticate users, store transactions, change account balances, fetch live prices or connect AI/voice services. It is not a Laravel/MySQL application. See `roadmap.md` and the approved design proposal under `.lovable/plan/` for later stages.
-
-## Development
-
-Install [Bun](https://bun.sh), then run:
-
-```sh
-git clone https://github.com/1lamp/family-wallet.git
-cd family-wallet
-bun install
-bun run dev
+```dotenv
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=family_wallet
+DB_PASSWORD=change-this
+DB_NAME=family_wallet
+DB_URL=mysql://family_wallet:change-this@127.0.0.1:3306/family_wallet
+PRICE_SOURCE_ALLOWED_HOSTS=
 ```
 
-## Tests
+سپس:
 
 ```sh
-bunx vitest run src/features/wallet/preview-rules.test.ts src/test/app-routing.test.tsx --maxWorkers=2
+npm install
+npx drizzle-kit migrate
+npm run dev
 ```
 
-Financial preview rules are isolated from presentation in `src/features/wallet/preview-rules.ts`. Sample fixtures live in `src/features/wallet/demo-data.ts`, reusable financial views in `src/components/finance`, and localization helpers in `src/lib/persian.ts`.
+## آزمون‌ها و ساخت
+```sh
+npm test
+npm run lint
+npm run build
+```
 
-## Repository delivery
-
-This repository receives a one-time source export through GitHub's API. It is not automatically connected to Lovable Git sync, and uploading the source does not publish the app.
+## امنیت
+راهنمای کامل در SECURITY_AND_OPERATIONS.md است. برنامه هنوز احراز هویت ندارد؛ آن را روی اینترنت عمومی یا هاست اشتراکی منتشر نکنید.

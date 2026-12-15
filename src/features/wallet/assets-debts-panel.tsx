@@ -8,6 +8,7 @@ import {
   recordAssetOperationFn, recordAssetPriceFn,
 } from "./assets-debts.functions";
 import type { WalletSnapshot } from "./ledger/ledger.server";
+import { PriceSourcesPanel } from "./price-sources-panel";
 
 type Portfolio = Awaited<ReturnType<typeof import("./assets-debts.server").getAssetsDebtsSnapshot>>;
 type Account = WalletSnapshot["accounts"][number];
@@ -48,6 +49,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh }: { portfolio
       <Summary label="سود/زیان تحقق‌نیافته" value={money(portfolio.totals.unrealized)} />
       <Summary label="سود/زیان تحقق‌یافته" value={money(portfolio.totals.realized)} />
     </section>
+    <PriceSourcesPanel assets={portfolio.assets.map((asset) => ({ id: asset.id, name: asset.name }))} onRefresh={onRefresh} />
     <section>
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><Coins size={16}/>دارایی‌ها و سرمایه‌گذاری‌ها</h3><Button size="sm" onClick={()=>{setError("");setDialog("asset");}}><Plus size={14}/>دارایی جدید</Button></div>
       {portfolio.assets.length ? <div className="overflow-x-auto"><table className="transaction-table"><thead><tr><th>دارایی</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت مبنا</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{portfolio.assets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.symbol ? ` · ${a.symbol}` : ""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td>{a.hasMarketPrice ? money(a.latestPrice ?? 0) : <span className="text-muted-foreground">بهای خرید</span>}</td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button><Button size="sm" variant="ghost" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}>قیمت روز</Button></div></td></tr>)}</tbody></table></div> : <Empty>هنوز دارایی ثبت نشده است. ابتدا یک دارایی بسازید و سپس خرید آن را ثبت کنید.</Empty>}
