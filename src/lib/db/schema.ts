@@ -15,9 +15,15 @@ import {
 export const familyMembers = mysqlTable("family_members", {
   id: varchar("id", { length: 36 }).primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
+  username: varchar("username", { length: 80 }),
+  passwordHash: varchar("password_hash", { length: 255 }),
+  role: mysqlEnum("role", ["admin", "member"]).notNull().default("member"),
+  lastLoginAt: timestamp("last_login_at"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex("family_members_username_unique").on(table.username),
+]);
 
 // حساب‌های مالی
 export const accounts = mysqlTable("accounts", {
@@ -42,13 +48,28 @@ export const accounts = mysqlTable("accounts", {
 export const categories = mysqlTable("categories", {
   id: varchar("id", { length: 36 }).primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
+  normalizedName: varchar("normalized_name", { length: 120 }).notNull(),
   type: mysqlEnum("type", [
     "income",
     "expense",
   ]).notNull(),
   color: varchar("color", { length: 30 }),
   isActive: boolean("is_active").notNull().default(true),
-});
+}, (table) => [
+  uniqueIndex("categories_type_normalized_name_unique").on(table.type, table.normalizedName),
+]);
+
+export const authSessions = mysqlTable("auth_sessions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  memberId: varchar("member_id", { length: 36 }).notNull().references(() => familyMembers.id, { onDelete: "cascade" }),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("auth_sessions_token_hash_unique").on(table.tokenHash),
+  index("auth_sessions_member_idx").on(table.memberId),
+  index("auth_sessions_expiry_idx").on(table.expiresAt),
+]);
 
 // تراکنش‌های مالی
 export const transactions = mysqlTable(

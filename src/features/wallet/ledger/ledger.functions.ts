@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireUser } from "@/features/auth/auth.server";
 import {
   addLedgerTransaction,
   addWalletAccount,
@@ -21,8 +22,7 @@ const transactionSchema = z.object({
   fromAccountId: z.string().nullable(),
   toAccountId: z.string().nullable(),
   description: z.string().trim().max(500).default(""),
-  category: z.string().trim().max(100).default(""),
-  performedBy: z.string().trim().min(2, "نام ثبت‌کننده را وارد کنید.").max(100),
+  categoryId: z.string().uuid().nullable(),
   transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 }).superRefine((value, context) => {
   if (value.type === "income" && !value.toAccountId) context.addIssue({ code: "custom", path: ["toAccountId"], message: "حساب مقصد را انتخاب کنید." });
@@ -33,11 +33,11 @@ const transactionSchema = z.object({
   }
 });
 
-export const getWalletSnapshotFn = createServerFn({ method: "GET" }).handler(async () => getWalletSnapshot());
+export const getWalletSnapshotFn = createServerFn({ method: "GET" }).handler(async () => { await requireUser(); return getWalletSnapshot(); });
 
 export const createWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(accountSchema)
-  .handler(async ({ data }) => addWalletAccount(data));
+  .handler(async ({ data }) => { await requireUser(); return addWalletAccount(data); });
 
 export const updateWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({
@@ -46,12 +46,12 @@ export const updateWalletAccountFn = createServerFn({ method: "POST" })
     bankName: z.string().max(100).default(""),
     accountType: z.enum(["bank", "cash", "wallet", "other"]),
   }))
-  .handler(async ({ data }) => updateWalletAccount(data.id, data));
+  .handler(async ({ data }) => { await requireUser(); return updateWalletAccount(data.id, data); });
 
 export const archiveWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
-  .handler(async ({ data }) => archiveWalletAccount(data.id));
+  .handler(async ({ data }) => { await requireUser(); return archiveWalletAccount(data.id); });
 
 export const createLedgerTransactionFn = createServerFn({ method: "POST" })
   .inputValidator(transactionSchema)
-  .handler(async ({ data }) => addLedgerTransaction(data));
+  .handler(async ({ data }) => { const user = await requireUser(); return addLedgerTransaction({ ...data, performedById: user.id }); });

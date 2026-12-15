@@ -423,3 +423,7 @@ textarea.form-input { min-height: 85px; padding: 11px; resize: vertical; }
     border-radius: 12px;
   }
 }
+
+/* Responsive ledger tables: wrap cell content instead of creating horizontal page scroll. */
+.transaction-table { width: 100%; table-layout: fixed; }
+.transaction-table th, .transaction-table td { overflow-wrap: anywhere; word-break: normal; }

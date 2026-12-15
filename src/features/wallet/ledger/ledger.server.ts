@@ -194,8 +194,8 @@ export async function addLedgerTransaction(input: {
   fromAccountId: string | null;
   toAccountId: string | null;
   description: string;
-  category: string;
-  performedBy: string;
+  categoryId: string | null;
+  performedById: string;
   transactionDate: string;
 }) {
   const id = crypto.randomUUID();
@@ -209,26 +209,13 @@ export async function addLedgerTransaction(input: {
       throw new Error("یکی از حساب‌های انتخاب‌شده فعال یا معتبر نیست.");
     }
 
-    let performedById: string | null = null;
-    const actorName = input.performedBy.trim();
-    if (actorName) {
-      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers)
-        .where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
-      performedById = member?.id ?? crypto.randomUUID();
-      if (!member) {
-        await tx.insert(familyMembers).values({ id: performedById, name: actorName, isActive: true });
-      }
-    }
-
+    const performedById = input.performedById;
     let categoryId: string | null = null;
-    const categoryName = input.category.trim();
-    if (categoryName && input.type !== "transfer") {
+    if (input.categoryId && input.type !== "transfer") {
       const [category] = await tx.select({ id: categories.id }).from(categories)
-        .where(and(eq(categories.name, categoryName), eq(categories.type, input.type))).limit(1);
-      categoryId = category?.id ?? crypto.randomUUID();
-      if (!category) {
-        await tx.insert(categories).values({ id: categoryId, name: categoryName, type: input.type, isActive: true });
-      }
+        .where(and(eq(categories.id, input.categoryId), eq(categories.type, input.type), eq(categories.isActive, true))).limit(1);
+      if (!category) throw new Error("دسته‌بندی انتخاب‌شده فعال یا معتبر نیست.");
+      categoryId = category.id;
     }
 
     await tx.insert(transactions).values({
