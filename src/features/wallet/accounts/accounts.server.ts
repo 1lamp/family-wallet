@@ -1,7 +1,7 @@
 
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, familyMembers } from "@/lib/db/schema";
+import { accounts } from "@/lib/db/schema";
 
 export async function listAccounts() {
   const rows = await db
