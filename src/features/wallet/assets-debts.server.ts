@@ -140,7 +140,13 @@ export async function payDebtInstallment(input: { installmentId: string; account
     if (!debt || debt.status !== "active" || !account) throw new Error("بدهی یا حساب انتخاب‌شده معتبر نیست.");
     const amount = Number(installment.amount);
     if (amount > Number(debt.remainingAmount)) throw new Error("مبلغ قسط از مانده بدهی بیشتر است.");
-    const actor = await memberId(tx, input.performedBy);
+    let actor: string | null = null;
+    const actorName = input.performedBy.trim();
+    if (actorName) {
+      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers).where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
+      actor = member?.id ?? id();
+      if (!member) await tx.insert(familyMembers).values({ id: actor, name: actorName, isActive: true });
+    }
     const ledgerId = id();
     await tx.insert(transactions).values({
       id: ledgerId, type: "adjustment", amount: String(installment.amount),
