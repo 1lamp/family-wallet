@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, familyMembers, transactions } from "@/lib/db/schema";
 
@@ -9,16 +9,6 @@ const dateKey = (value: Date | string | null | undefined) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const id = () => crypto.randomUUID();
-
-async function memberId(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], name: string) {
-  const clean = name.trim();
-  if (!clean) return null;
-  const [found] = await tx.select({ id: familyMembers.id }).from(familyMembers).where(and(eq(familyMembers.name, clean), eq(familyMembers.isActive, true))).limit(1);
-  if (found) return found.id;
-  const member = id();
-  await tx.insert(familyMembers).values({ id: member, name: clean, isActive: true });
-  return member;
-}
 
 export async function getAssetsDebtsSnapshot() {
   const [assetRows, operationRows, priceRows, debtRows, installmentRows] = await Promise.all([
@@ -78,7 +68,7 @@ export async function createAsset(input: { name: string; symbol: string; type: "
 
 export async function recordAssetOperation(input: { assetId: string; type: "buy"|"sell"; quantity: string; unitPrice: string; fee: string; accountId: string; performedBy: string; transactionDate: string; description: string }) {
   const q = Number(input.quantity), price = Number(input.unitPrice), fee = Number(input.fee || 0);
-  if (!(q > 0) || !(price > 0) || fee < 0) throw new Error("مقدار، قیمت و کارمزد را بررسی کنید.");
+  if (!(q > 0) || !(price > 0) || fee < 0 || (input.type === "sell" && fee >= q * price)) throw new Error("مقدار، قیمت و کارمزد را بررسی کنید.");
   const operationId = id(), ledgerId = id();
   await db.transaction(async (tx) => {
     const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.isActive, true))).limit(1);
@@ -92,7 +82,13 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
       else if (owned > 0) { const avg = basis / owned; basis -= avg * oq; owned -= oq; }
     }
     if (input.type === "sell" && q > owned + 1e-8) throw new Error("مقدار فروش از موجودی دارایی بیشتر است.");
-    const actor = await memberId(tx, input.performedBy);
+    let actor: string | null = null;
+    const actorName = input.performedBy.trim();
+    if (actorName) {
+      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers).where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
+      actor = member?.id ?? id();
+      if (!member) await tx.insert(familyMembers).values({ id: actor, name: actorName, isActive: true });
+    }
     const amount = (q * price + (input.type === "buy" ? fee : -fee)).toFixed(2);
     await tx.insert(transactions).values({
       id: ledgerId, type: input.type === "buy" ? "asset_buy" : "asset_sell",
