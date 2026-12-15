@@ -72,7 +72,7 @@ async function ensureExpenseCategory(tx: PlanningTransaction, name: string) {
   const [found] = await tx.select({id:categories.id}).from(categories).where(and(eq(categories.name,clean),eq(categories.type,"expense"))).limit(1);
   if (found) return found.id;
   const categoryId=id();
-  await tx.insert(categories).values({id:categoryId,name:clean,type:"expense",isActive:true});
+  await tx.insert(categories).values({id:categoryId,name:clean,normalizedName:clean.normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").trim().toLocaleLowerCase("fa"),type:"expense",isActive:true});
   return categoryId;
 }
 
@@ -115,18 +115,13 @@ export async function createRecurringExpense(input:{title:string;amount:string;a
   return {success:true};
 }
 
-export async function payRecurringExpense(input:{id:string;performedBy:string}) {
+export async function payRecurringExpense(input:{id:string;performedById:string}) {
   await db.transaction(async tx=>{
     const [row]=await tx.select().from(recurringExpenses).where(eq(recurringExpenses.id,input.id)).limit(1);
     if (!row || !row.isActive) throw new Error("هزینه دوره‌ای فعال پیدا نشد.");
     const [account]=await tx.select({id:accounts.id}).from(accounts).where(and(eq(accounts.id,row.accountId),eq(accounts.isActive,true))).limit(1);
     if (!account) throw new Error("حساب پرداخت غیرفعال است؛ حساب فعال دیگری برای این هزینه تعریف کنید.");
-    const actorName=input.performedBy.trim();
-    if (actorName.length<2) throw new Error("نام ثبت‌کننده را وارد کنید.");
-    const ledgerId=id();
-    const [member]=await tx.select({id:familyMembers.id}).from(familyMembers).where(and(eq(familyMembers.name,actorName),eq(familyMembers.isActive,true))).limit(1);
-    const actorId=member?.id ?? id();
-    if (!member) await tx.insert(familyMembers).values({id:actorId,name:actorName,isActive:true});
+    const actorId=input.performedById;
     await tx.insert(transactions).values({id:ledgerId,type:"expense",amount:String(row.amount),fromAccountId:row.accountId,categoryId:row.categoryId,performedById:actorId,description:row.title,transactionDate:dateValue(todayKey())});
     await tx.update(recurringExpenses).set({nextDueDate:dateValue(nextDate(dateKey(row.nextDueDate),row.frequency))}).where(eq(recurringExpenses.id,row.id));
   });

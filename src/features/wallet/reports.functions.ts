@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireUser } from "@/features/auth/auth.server";
 import { getFinancialReports, searchAdvancedTransactions } from "./reports.server";
 
 const reportSchema=z.object({
@@ -20,8 +21,8 @@ const searchSchema=z.object({
 
 export const getFinancialReportsFn=createServerFn({method:"GET"})
   .inputValidator(reportSchema)
-  .handler(async({data})=>getFinancialReports(data));
+  .handler(async({data})=>{await requireUser();return getFinancialReports(data);});
 
 export const searchAdvancedTransactionsFn=createServerFn({method:"GET"})
   .inputValidator(searchSchema)
-  .handler(async({data})=>searchAdvancedTransactions(data));
+  .handler(async({data})=>{await requireUser();return searchAdvancedTransactions(data);});
