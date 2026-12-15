@@ -66,7 +66,8 @@ async function ensureExpenseCategory(tx: any, name: string) {
 }
 
 export async function saveBudget(input:{category:string;month:string;amount:string}) {
-  if (!validMoney(input.amount) || !/^\d{4}-\d{2}$/.test(input.month)) throw new Error("ماه یا مبلغ بودجه معتبر نیست.");
+  const monthNumber=Number(input.month.slice(5,7));
+  if (!validMoney(input.amount) || !/^\d{4}-\d{2}$/.test(input.month) || monthNumber<1 || monthNumber>12) throw new Error("ماه یا مبلغ بودجه معتبر نیست.");
   await db.transaction(async tx=>{
     const categoryId=await ensureExpenseCategory(tx,input.category);
     if (!categoryId) throw new Error("نام دسته‌بندی را وارد کنید.");
