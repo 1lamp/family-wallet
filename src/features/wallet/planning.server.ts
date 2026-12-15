@@ -2,6 +2,8 @@ import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, budgets, categories, familyMembers, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
 
+type PlanningTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 const id = () => crypto.randomUUID();
 const dateKey = (value: Date | string | null | undefined) => {
   if (!value) return "";
@@ -55,7 +57,7 @@ export async function getPlanningSnapshot() {
   };
 }
 
-async function ensureExpenseCategory(tx: any, name: string) {
+async function ensureExpenseCategory(tx: PlanningTransaction, name: string) {
   const clean = name.trim();
   if (!clean) return null;
   const [found] = await tx.select({id:categories.id}).from(categories).where(and(eq(categories.name,clean),eq(categories.type,"expense"))).limit(1);
@@ -114,7 +116,7 @@ export async function payRecurringExpense(input:{id:string;performedBy:string}) 
     if (actorName.length<2) throw new Error("نام ثبت‌کننده را وارد کنید.");
     const ledgerId=id();
     const [member]=await tx.select({id:familyMembers.id}).from(familyMembers).where(and(eq(familyMembers.name,actorName),eq(familyMembers.isActive,true))).limit(1);
-    let actorId=member?.id ?? id();
+    const actorId=member?.id ?? id();
     if (!member) await tx.insert(familyMembers).values({id:actorId,name:actorName,isActive:true});
     await tx.insert(transactions).values({id:ledgerId,type:"expense",amount:String(row.amount),fromAccountId:row.accountId,categoryId:row.categoryId,performedById:actorId,description:row.title,transactionDate:todayKey()});
     await tx.update(recurringExpenses).set({nextDueDate:nextDate(dateKey(row.nextDueDate),row.frequency)}).where(eq(recurringExpenses.id,row.id));
