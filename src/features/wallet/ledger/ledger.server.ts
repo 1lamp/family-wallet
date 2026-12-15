@@ -8,6 +8,19 @@ import {
   transactions,
 } from "@/lib/db/schema";
 
+// MySQL DATE columns may be returned as either strings or JavaScript Date objects.
+function dateKey(value: Date | string | null | undefined): string {
+  if (value == null || value === "") return "";
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);
+  }
+  const raw = String(value);
+  const dateOnly = raw.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+  if (dateOnly) return dateOnly[1];
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+}
+
 export type WalletSnapshot = Awaited<ReturnType<typeof getWalletSnapshot>>;
 
 export async function getWalletSnapshot() {
@@ -74,7 +87,10 @@ export async function getWalletSnapshot() {
   const today = new Date();
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
-  const monthRows = ledgerRows.filter((row) => String(row.transactionDate).slice(0, 10) >= monthStart && String(row.transactionDate).slice(0, 10) <= todayKey);
+  const monthRows = ledgerRows.filter((row) => {
+    const key = dateKey(row.transactionDate);
+    return key >= monthStart && key <= todayKey;
+  });
   const trendBuckets = new Map<string, { month: string; income: number; expense: number }>();
   for (let offset = 5; offset >= 0; offset -= 1) {
     const date = new Date(today.getFullYear(), today.getMonth() - offset, 1);
@@ -86,7 +102,7 @@ export async function getWalletSnapshot() {
     });
   }
   for (const row of ledgerRows) {
-    const key = String(row.transactionDate).slice(0, 7);
+    const key = dateKey(row.transactionDate).slice(0, 7);
     const bucket = trendBuckets.get(key);
     if (!bucket) continue;
     if (row.type === "income") bucket.income += Number(row.amount);
@@ -106,7 +122,7 @@ export async function getWalletSnapshot() {
     transactions: recentRows.map((row) => ({
       ...row,
       amount: String(row.amount),
-      transactionDate: String(row.transactionDate).slice(0, 10),
+      transactionDate: dateKey(row.transactionDate),
     })),
     trend: [...trendBuckets.values()],
     totals: {
