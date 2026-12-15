@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, budgets, categories, familyMembers, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
 
@@ -31,7 +31,6 @@ const nextDate = (date: string, frequency: "monthly"|"weekly"|"yearly") => {
 
 export async function getPlanningSnapshot() {
   const month = monthKey();
-  const start = `${month}-01`;
   const [year, monthNumber] = month.split("-").map(Number);
   const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
   const [budgetRows, goalRows, recurringRows, spentRows] = await Promise.all([
