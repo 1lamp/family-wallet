@@ -164,7 +164,6 @@ export async function addWalletAccount(input: {
   const id = crypto.randomUUID();
   const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
   if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
-  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
   await db.insert(accounts).values({
@@ -196,7 +195,9 @@ export async function updateWalletAccount(id: string, input: {
   paymentPriority: number;
 }) {
   const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
+  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
+  if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
   await db.update(accounts).set({
     name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
     bankName: input.bankName.trim() || null,
