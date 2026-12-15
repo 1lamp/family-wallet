@@ -11,11 +11,12 @@ const allowedHosts = () => (process.env["PRICE_SOURCE_ALLOWED_HOSTS"] ?? "").spl
 function isPrivateIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
   if (parts.length !== 4 || parts.some((part) => part < 0 || part > 255)) return true;
-  const [a, b] = parts;
+  const a = parts[0] ?? -1, b = parts[1] ?? -1, c = parts[2] ?? -1;
   return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 || (b === 0 && c === 0) || (b === 0 && c === 2))) ||
     (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
-    (a === 198 && (b === 18 || b === 19)) || (a === 192 && b === 0);
+    (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+    (a === 203 && b === 0 && c === 113);
 }
 
 function isPrivateIp(ip: string): boolean {
