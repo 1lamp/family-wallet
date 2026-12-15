@@ -23,6 +23,6 @@ export function decryptAccountIdentifier(value: string | null | undefined) {
 }
 export function maskIdentifier(value: string | null | undefined, visible = 4) {
   if (!value) return null;
-  const clean = value.replace(/\\s/g, "");
+  const clean = value.replace(/\s/g, "");
   return `•••• •••• •••• ${clean.slice(-visible)}`;
 }
