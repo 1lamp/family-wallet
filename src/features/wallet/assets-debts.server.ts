@@ -74,7 +74,7 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
     const [asset] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.isActive, true))).limit(1);
     const [account] = await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
     if (!asset || !account) throw new Error("دارایی یا حساب انتخاب‌شده معتبر نیست.");
-    const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, input.assetId));
+    const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, input.assetId)).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt));
     let owned = 0, basis = 0;
     for (const op of history) {
       const oq = Number(op.quantity), gross = oq * Number(op.unitPrice), ofee = Number(op.fee);
@@ -126,7 +126,9 @@ export async function createDebt(input: { title: string; type: "payable"|"receiv
 export async function addDebtInstallment(input: { debtId: string; amount: string; dueDate: string; description: string }) {
   if (!(Number(input.amount) > 0)) throw new Error("مبلغ قسط باید بیشتر از صفر باشد.");
   const [debt] = await db.select({ id: debts.id, remainingAmount: debts.remainingAmount, status: debts.status }).from(debts).where(eq(debts.id, input.debtId)).limit(1);
-  if (!debt || debt.status !== "active" || Number(input.amount) > Number(debt.remainingAmount)) throw new Error("بدهی فعال نیست یا مبلغ قسط از مانده بیشتر است.");
+  const pendingRows = await db.select({ amount: debtInstallments.amount }).from(debtInstallments).where(and(eq(debtInstallments.debtId, input.debtId), eq(debtInstallments.status, "pending")));
+  const planned = pendingRows.reduce((sum, row) => sum + Number(row.amount), 0);
+  if (!debt || debt.status !== "active" || planned + Number(input.amount) > Number(debt.remainingAmount)) throw new Error("بدهی فعال نیست یا مجموع اقساط از مانده بدهی بیشتر است.");
   await db.insert(debtInstallments).values({ id: id(), debtId: input.debtId, amount: input.amount, dueDate: input.dueDate, description: input.description.trim() || null, status: "pending" });
   return { success: true };
 }
