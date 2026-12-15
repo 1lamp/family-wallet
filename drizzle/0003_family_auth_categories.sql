@@ -5,8 +5,25 @@ ALTER TABLE family_members
   ADD COLUMN last_login_at TIMESTAMP NULL,
   ADD UNIQUE INDEX family_members_username_unique (username);
 --> statement-breakpoint
+-- Populate a real canonical value before adding the unique constraint.
 ALTER TABLE categories
-  ADD COLUMN normalized_name VARCHAR(120) NOT NULL DEFAULT '',
+  ADD COLUMN normalized_name VARCHAR(120) NULL;
+--> statement-breakpoint
+UPDATE categories
+SET normalized_name = LOWER(
+  TRIM(
+    REGEXP_REPLACE(
+      REPLACE(REPLACE(name, 'ي', 'ی'), 'ك', 'ک'),
+      '[[:space:]]+',
+      ' '
+    )
+  )
+);
+--> statement-breakpoint
+ALTER TABLE categories
+  MODIFY COLUMN normalized_name VARCHAR(120) NOT NULL;
+--> statement-breakpoint
+ALTER TABLE categories
   ADD UNIQUE INDEX categories_type_normalized_name_unique (type, normalized_name);
 --> statement-breakpoint
 CREATE TABLE auth_sessions (
@@ -21,16 +38,25 @@ CREATE TABLE auth_sessions (
   CONSTRAINT auth_sessions_member_fk FOREIGN KEY (member_id) REFERENCES family_members(id) ON DELETE CASCADE
 );
 --> statement-breakpoint
-INSERT INTO categories (id, name, normalized_name, type, is_active) VALUES
-(UUID(), 'مواد غذایی', 'مواد غذایی', 'expense', TRUE),
-(UUID(), 'تفریح', 'تفریح', 'expense', TRUE),
-(UUID(), 'درمان', 'درمان', 'expense', TRUE),
-(UUID(), 'پوشاک', 'پوشاک', 'expense', TRUE),
-(UUID(), 'قبوض', 'قبوض', 'expense', TRUE),
-(UUID(), 'حمل‌ونقل', 'حمل‌ونقل', 'expense', TRUE),
-(UUID(), 'آموزش', 'آموزش', 'expense', TRUE),
-(UUID(), 'خانه و لوازم', 'خانه و لوازم', 'expense', TRUE),
-(UUID(), 'حقوق و درآمد', 'حقوق و درآمد', 'income', TRUE),
-(UUID(), 'درآمد سرمایه‌گذاری', 'درآمد سرمایه‌گذاری', 'income', TRUE),
-(UUID(), 'سایر درآمدها', 'سایر درآمدها', 'income', TRUE);
-
+-- Seed defaults only when the same normalized category does not already exist.
+INSERT INTO categories (id, name, normalized_name, type, is_active)
+SELECT UUID(), seed.name, seed.normalized_name, seed.type, TRUE
+FROM (
+  SELECT 'مواد غذایی' AS name, 'مواد غذایی' AS normalized_name, 'expense' AS type
+  UNION ALL SELECT 'تفریح', 'تفریح', 'expense'
+  UNION ALL SELECT 'درمان', 'درمان', 'expense'
+  UNION ALL SELECT 'پوشاک', 'پوشاک', 'expense'
+  UNION ALL SELECT 'قبوض', 'قبوض', 'expense'
+  UNION ALL SELECT 'حمل‌ونقل', 'حمل‌ونقل', 'expense'
+  UNION ALL SELECT 'آموزش', 'آموزش', 'expense'
+  UNION ALL SELECT 'خانه و لوازم', 'خانه و لوازم', 'expense'
+  UNION ALL SELECT 'حقوق و درآمد', 'حقوق و درآمد', 'income'
+  UNION ALL SELECT 'درآمد سرمایه‌گذاری', 'درآمد سرمایه‌گذاری', 'income'
+  UNION ALL SELECT 'سایر درآمدها', 'سایر درآمدها', 'income'
+) AS seed
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM categories existing
+  WHERE existing.type = seed.type
+    AND existing.normalized_name = seed.normalized_name
+);
