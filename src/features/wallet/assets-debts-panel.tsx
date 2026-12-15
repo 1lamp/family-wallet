@@ -30,7 +30,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
   const [price, setPrice] = useState("");
   const [debt, setDebt] = useState({title:"",type:"payable" as "payable"|"receivable",personName:"",totalAmount:"",startDate:today(),dueDate:"",description:"",firstInstallmentAmount:"0",firstInstallmentDate:""});
   const [installment, setInstallment] = useState({amount:"",dueDate:today(),description:""});
-  const [payment, setPayment] = useState({accountId:"",performedBy:"",transactionDate:today()});
+  const [payment, setPayment] = useState({accountId:"",transactionDate:today()});
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError("");

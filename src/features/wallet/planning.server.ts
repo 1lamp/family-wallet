@@ -122,6 +122,7 @@ export async function payRecurringExpense(input:{id:string;performedById:string}
     const [account]=await tx.select({id:accounts.id}).from(accounts).where(and(eq(accounts.id,row.accountId),eq(accounts.isActive,true))).limit(1);
     if (!account) throw new Error("حساب پرداخت غیرفعال است؛ حساب فعال دیگری برای این هزینه تعریف کنید.");
     const actorId=input.performedById;
+    const ledgerId=id();
     await tx.insert(transactions).values({id:ledgerId,type:"expense",amount:String(row.amount),fromAccountId:row.accountId,categoryId:row.categoryId,performedById:actorId,description:row.title,transactionDate:dateValue(todayKey())});
     await tx.update(recurringExpenses).set({nextDueDate:dateValue(nextDate(dateKey(row.nextDueDate),row.frequency))}).where(eq(recurringExpenses.id,row.id));
   });
