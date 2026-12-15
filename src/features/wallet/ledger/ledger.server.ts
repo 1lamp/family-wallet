@@ -166,9 +166,12 @@ export async function addWalletAccount(input: {
   if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
+  const accountLabel = input.accountType === "bank"
+    ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
+    : [{ cash: "وجه نقد", wallet: "کیف پول", other: "سایر", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
   await db.insert(accounts).values({
     id,
-    name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
+    name: accountLabel || "حساب جدید",
     bankName: input.bankName.trim() || null,
     ownerMemberId: input.ownerMemberId,
     cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber),
@@ -198,8 +201,11 @@ export async function updateWalletAccount(id: string, input: {
   if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
+  const accountLabel = input.accountType === "bank"
+    ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
+    : [{ cash: "وجه نقد", wallet: "کیف پول", other: "سایر", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
   await db.update(accounts).set({
-    name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
+    name: accountLabel || "حساب جدید",
     bankName: input.bankName.trim() || null,
     ownerMemberId: input.ownerMemberId,
     ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: normalizeDigits(input.cardNumber).replace(/\D/g, "").slice(-4) } : {}),
