@@ -2,6 +2,8 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, familyMembers, transactions } from "@/lib/db/schema";
 
+const dateValue = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
+
 const dateKey = (value: Date | string | null | undefined) => {
   if (!value) return "";
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);
@@ -95,12 +97,12 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
       amount, fromAccountId: input.type === "buy" ? input.accountId : null,
       toAccountId: input.type === "sell" ? input.accountId : null,
       performedById: actor, description: input.description.trim() || (input.type === "buy" ? "خرید دارایی" : "فروش دارایی"),
-      transactionDate: input.transactionDate,
+      transactionDate: dateValue(input.transactionDate),
     });
     await tx.insert(assetTransactions).values({
       id: operationId, assetId: input.assetId, type: input.type, quantity: input.quantity,
       unitPrice: input.unitPrice, fee: input.fee || "0", ledgerTransactionId: ledgerId,
-      performedById: actor, transactionDate: input.transactionDate, description: input.description.trim() || null,
+      performedById: actor, transactionDate: dateValue(input.transactionDate), description: input.description.trim() || null,
     });
   });
   return { id: operationId };
@@ -117,8 +119,8 @@ export async function createDebt(input: { title: string; type: "payable"|"receiv
   if (!(total > 0) || first < 0 || first > total || (first > 0 && !input.firstInstallmentDate)) throw new Error("مبلغ بدهی یا قسط اول و تاریخ سررسید آن معتبر نیست.");
   const debtId = id();
   await db.transaction(async (tx) => {
-    await tx.insert(debts).values({ id: debtId, title: input.title.trim(), type: input.type, personName: input.personName.trim() || null, totalAmount: input.totalAmount, remainingAmount: input.totalAmount, startDate: input.startDate, dueDate: input.dueDate || null, description: input.description.trim() || null, status: "active" });
-    if (first > 0 && input.firstInstallmentDate) await tx.insert(debtInstallments).values({ id: id(), debtId, amount: input.firstInstallmentAmount, dueDate: input.firstInstallmentDate, status: "pending" });
+    await tx.insert(debts).values({ id: debtId, title: input.title.trim(), type: input.type, personName: input.personName.trim() || null, totalAmount: input.totalAmount, remainingAmount: input.totalAmount, startDate: dateValue(input.startDate), dueDate: input.dueDate ? dateValue(input.dueDate) : null, description: input.description.trim() || null, status: "active" });
+    if (first > 0 && input.firstInstallmentDate) await tx.insert(debtInstallments).values({ id: id(), debtId, amount: input.firstInstallmentAmount, dueDate: dateValue(input.firstInstallmentDate), status: "pending" });
   });
   return { id: debtId };
 }
@@ -129,7 +131,7 @@ export async function addDebtInstallment(input: { debtId: string; amount: string
   const pendingRows = await db.select({ amount: debtInstallments.amount }).from(debtInstallments).where(and(eq(debtInstallments.debtId, input.debtId), eq(debtInstallments.status, "pending")));
   const planned = pendingRows.reduce((sum, row) => sum + Number(row.amount), 0);
   if (!debt || debt.status !== "active" || planned + Number(input.amount) > Number(debt.remainingAmount)) throw new Error("بدهی فعال نیست یا مجموع اقساط از مانده بدهی بیشتر است.");
-  await db.insert(debtInstallments).values({ id: id(), debtId: input.debtId, amount: input.amount, dueDate: input.dueDate, description: input.description.trim() || null, status: "pending" });
+  await db.insert(debtInstallments).values({ id: id(), debtId: input.debtId, amount: input.amount, dueDate: dateValue(input.dueDate), description: input.description.trim() || null, status: "pending" });
   return { success: true };
 }
 
@@ -155,7 +157,7 @@ export async function payDebtInstallment(input: { installmentId: string; account
       fromAccountId: debt.type === "payable" ? input.accountId : null,
       toAccountId: debt.type === "receivable" ? input.accountId : null,
       performedById: actor, description: debt.type === "payable" ? `پرداخت قسط: ${debt.title}` : `دریافت طلب: ${debt.title}`,
-      transactionDate: input.transactionDate,
+      transactionDate: dateValue(input.transactionDate),
     });
     const remaining = Math.max(0, Number(debt.remainingAmount) - amount);
     await tx.update(debtInstallments).set({ status: "paid", paidAt: new Date(), ledgerTransactionId: ledgerId }).where(eq(debtInstallments.id, installment.id));

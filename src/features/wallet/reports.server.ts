@@ -15,9 +15,12 @@ const dateKey = (value: Date | string | null | undefined): string => {
 const monthKey = (value: Date) => value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0");
 const monthStart = (month: string) => month+"-01";
 const monthEnd = (month: string) => {
-  const [year,number]=month.split("-").map(Number);
-  return new Date(Date.UTC(year,number,0)).toISOString().slice(0,10);
+  const parts = month.split("-").map(Number);
+  const year = parts[0] ?? 2000;
+  const monthNumber = parts[1] ?? 1;
+  return new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
 };
+const dateValue = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export type ReportPeriod = { mode: "month"|"year"; year: number; month: number };
@@ -36,7 +39,7 @@ export async function getFinancialReports(input: ReportPeriod) {
       income: sql<string>`SUM(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amount} ELSE 0 END)`,
       expense: sql<string>`SUM(CASE WHEN ${transactions.type} = 'expense' THEN ${transactions.amount} ELSE 0 END)`,
     }).from(transactions)
-      .where(and(gte(transactions.transactionDate,periodStart),lte(transactions.transactionDate,periodEnd)))
+      .where(and(gte(transactions.transactionDate,dateValue(periodStart)),lte(transactions.transactionDate,dateValue(periodEnd))))
       .groupBy(sql`DATE_FORMAT(${transactions.transactionDate}, '%Y-%m')`)
       .orderBy(sql`DATE_FORMAT(${transactions.transactionDate}, '%Y-%m')`),
     db.select({
@@ -46,7 +49,7 @@ export async function getFinancialReports(input: ReportPeriod) {
       total: sql<string>`SUM(${transactions.amount})`,
     }).from(transactions)
       .leftJoin(categories,eq(transactions.categoryId,categories.id))
-      .where(and(gte(transactions.transactionDate,periodStart),lte(transactions.transactionDate,periodEnd),or(eq(transactions.type,"income"),eq(transactions.type,"expense"))))
+      .where(and(gte(transactions.transactionDate,dateValue(periodStart)),lte(transactions.transactionDate,dateValue(periodEnd)),or(eq(transactions.type,"income"),eq(transactions.type,"expense"))))
       .groupBy(transactions.categoryId,categories.name,transactions.type)
       .orderBy(desc(sql`SUM(${transactions.amount})`)),
     db.select({
@@ -54,7 +57,7 @@ export async function getFinancialReports(input: ReportPeriod) {
       type: transactions.type, amount: transactions.amount,
       fromAccountId: transactions.fromAccountId, toAccountId: transactions.toAccountId,
     }).from(accounts)
-      .leftJoin(transactions,and(or(eq(transactions.fromAccountId,accounts.id),eq(transactions.toAccountId,accounts.id)),gte(transactions.transactionDate,periodStart),lte(transactions.transactionDate,periodEnd)))
+      .leftJoin(transactions,and(or(eq(transactions.fromAccountId,accounts.id),eq(transactions.toAccountId,accounts.id)),gte(transactions.transactionDate,dateValue(periodStart)),lte(transactions.transactionDate,dateValue(periodEnd))))
       .orderBy(asc(accounts.name)),
     db.select({id:categories.id,name:categories.name}).from(categories).where(eq(categories.isActive,true)).orderBy(asc(categories.name)),
     getAssetsDebtsSnapshot(),
@@ -98,15 +101,15 @@ export async function getFinancialReports(input: ReportPeriod) {
 async function getNetWorthTrend() {
   const now=new Date();
   const months=Array.from({length:12},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-(11-i),1);return monthKey(d);});
-  const end=monthEnd(months[months.length-1]);
+  const end=monthEnd(months[months.length-1] ?? monthKey(now));
   const [accountRows,ledgerRows,assetRows,operationRows,priceRows,debtRows,paymentRows]=await Promise.all([
     db.select({id:accounts.id,initialBalance:accounts.initialBalance,createdAt:accounts.createdAt}).from(accounts),
-    db.select({type:transactions.type,amount:transactions.amount,fromAccountId:transactions.fromAccountId,toAccountId:transactions.toAccountId,transactionDate:transactions.transactionDate}).from(transactions).where(lte(transactions.transactionDate,end)).orderBy(asc(transactions.transactionDate)),
+    db.select({type:transactions.type,amount:transactions.amount,fromAccountId:transactions.fromAccountId,toAccountId:transactions.toAccountId,transactionDate:transactions.transactionDate}).from(transactions).where(lte(transactions.transactionDate,dateValue(end))).orderBy(asc(transactions.transactionDate)),
     db.select({id:assets.id,createdAt:assets.createdAt}).from(assets),
-    db.select({assetId:assetTransactions.assetId,type:assetTransactions.type,quantity:assetTransactions.quantity,unitPrice:assetTransactions.unitPrice,fee:assetTransactions.fee,transactionDate:assetTransactions.transactionDate,createdAt:assetTransactions.createdAt}).from(assetTransactions).where(lte(assetTransactions.transactionDate,end)).orderBy(asc(assetTransactions.transactionDate),asc(assetTransactions.createdAt)),
+    db.select({assetId:assetTransactions.assetId,type:assetTransactions.type,quantity:assetTransactions.quantity,unitPrice:assetTransactions.unitPrice,fee:assetTransactions.fee,transactionDate:assetTransactions.transactionDate,createdAt:assetTransactions.createdAt}).from(assetTransactions).where(lte(assetTransactions.transactionDate,dateValue(end))).orderBy(asc(assetTransactions.transactionDate),asc(assetTransactions.createdAt)),
     db.select({assetId:assetPrices.assetId,price:assetPrices.price,recordedAt:assetPrices.recordedAt}).from(assetPrices).orderBy(asc(assetPrices.recordedAt)),
     db.select({id:debts.id,type:debts.type,totalAmount:debts.totalAmount,startDate:debts.startDate,status:debts.status}).from(debts),
-    db.select({debtId:debtInstallments.debtId,amount:debtInstallments.amount,transactionDate:transactions.transactionDate}).from(debtInstallments).innerJoin(transactions,eq(debtInstallments.ledgerTransactionId,transactions.id)).where(lte(transactions.transactionDate,end)).orderBy(asc(transactions.transactionDate)),
+    db.select({debtId:debtInstallments.debtId,amount:debtInstallments.amount,transactionDate:transactions.transactionDate}).from(debtInstallments).innerJoin(transactions,eq(debtInstallments.ledgerTransactionId,transactions.id)).where(lte(transactions.transactionDate,dateValue(end))).orderBy(asc(transactions.transactionDate)),
   ]);
   const result=months.map(month=>{
     const cutoff=monthEnd(month);
@@ -148,8 +151,8 @@ async function getNetWorthTrend() {
 }
 
 export type AdvancedTransactionFilters = {
-  query?: string; type?: string; accountId?: string; categoryId?: string;
-  fromDate?: string; toDate?: string; page?: number; pageSize?: number;
+  query?: string | undefined; type?: string | undefined; accountId?: string | undefined; categoryId?: string | undefined;
+  fromDate?: string | undefined; toDate?: string | undefined; page?: number | undefined; pageSize?: number | undefined;
 };
 
 export async function searchAdvancedTransactions(filters:AdvancedTransactionFilters) {
@@ -159,8 +162,8 @@ export async function searchAdvancedTransactions(filters:AdvancedTransactionFilt
   if(filters.type&&filters.type!=="all")conditions.push(eq(transactions.type,filters.type as "income"|"expense"|"transfer"|"adjustment"|"asset_buy"|"asset_sell"));
   if(filters.accountId)conditions.push(or(eq(transactions.fromAccountId,filters.accountId),eq(transactions.toAccountId,filters.accountId))!);
   if(filters.categoryId)conditions.push(eq(transactions.categoryId,filters.categoryId));
-  if(filters.fromDate)conditions.push(gte(transactions.transactionDate,filters.fromDate));
-  if(filters.toDate)conditions.push(lte(transactions.transactionDate,filters.toDate));
+  if(filters.fromDate)conditions.push(gte(transactions.transactionDate,dateValue(filters.fromDate)));
+  if(filters.toDate)conditions.push(lte(transactions.transactionDate,dateValue(filters.toDate)));
   const term=filters.query?.trim();
   if(term){
     const pattern="%"+term+"%";

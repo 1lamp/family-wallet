@@ -16,7 +16,7 @@ function dateKey(value: Date | string | null | undefined): string {
   }
   const raw = String(value);
   const dateOnly = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (dateOnly) return dateOnly[1];
+  if (dateOnly) return dateOnly[1] ?? "";
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
 }
@@ -240,7 +240,7 @@ export async function addLedgerTransaction(input: {
       categoryId,
       performedById,
       description: input.description.trim() || null,
-      transactionDate: input.transactionDate,
+      transactionDate: new Date(`${input.transactionDate}T00:00:00.000Z`),
     });
   });
   return { id };

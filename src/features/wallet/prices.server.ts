@@ -73,6 +73,8 @@ export async function setPriceSourceActive(input: { id: string; isActive: boolea
 export async function fetchPriceSource(sourceId: string) {
   const [source] = await db.select().from(priceSources).where(and(eq(priceSources.id, sourceId), eq(priceSources.isActive, true))).limit(1);
   if (!source) throw new Error("منبع قیمت فعال پیدا نشد.");
+  const assetId = source.assetId;
+  if (!assetId) throw new Error("این منبع قیمت به دارایی مشخصی متصل نیست.");
   try {
     if (!source.url) throw new Error("آدرس منبع قیمت ثبت نشده است.");
     const url = validatePriceSourceUrl(source.url, allowedHosts());
@@ -90,7 +92,7 @@ export async function fetchPriceSource(sourceId: string) {
     const payload: unknown = JSON.parse(body);
     const price = parsePositivePrice(readJsonPath(payload, source.jsonPath));
     await db.transaction(async (tx) => {
-      await tx.insert(assetPrices).values({ id: id(), assetId: source.assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
+      await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
       await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));
     });
     return { success: true, price, recordedAt: new Date().toISOString() };
