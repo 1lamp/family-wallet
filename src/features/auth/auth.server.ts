@@ -106,6 +106,8 @@ export async function listMembers() {
 export async function deactivateMember(id: string) {
   const admin = await requireAdmin();
   if (id === admin.id) throw new Error("مدیر فعلی نمی‌تواند حساب خودش را غیرفعال کند.");
+  const [target] = await db.select({ role: familyMembers.role }).from(familyMembers).where(eq(familyMembers.id, id)).limit(1);
+  if (!target || target.role !== "member") throw new Error("فقط حساب اعضای عادی خانواده قابل غیرفعال‌سازی است.");
   await db.update(familyMembers).set({ isActive: false }).where(eq(familyMembers.id, id));
   await db.delete(authSessions).where(eq(authSessions.memberId, id));
   return { success: true };
