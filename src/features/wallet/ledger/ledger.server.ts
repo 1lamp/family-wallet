@@ -15,7 +15,7 @@ function dateKey(value: Date | string | null | undefined): string {
     return Number.isNaN(value.getTime()) ? "" : value.toISOString().slice(0, 10);
   }
   const raw = String(value);
-  const dateOnly = raw.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+  const dateOnly = raw.match(/^(\d{4}-\d{2}-\d{2})/);
   if (dateOnly) return dateOnly[1];
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
