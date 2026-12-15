@@ -68,7 +68,7 @@ export async function createAsset(input: { name: string; symbol: string; type: "
   return { id: assetId };
 }
 
-export async function recordAssetOperation(input: { assetId: string; type: "buy"|"sell"; quantity: string; unitPrice: string; fee: string; accountId: string; performedBy: string; transactionDate: string; description: string }) {
+export async function recordAssetOperation(input: { assetId: string; type: "buy"|"sell"; quantity: string; unitPrice: string; fee: string; accountId: string; performedById: string; transactionDate: string; description: string }) {
   const q = Number(input.quantity), price = Number(input.unitPrice), fee = Number(input.fee || 0);
   if (!(q > 0) || !(price > 0) || fee < 0 || (input.type === "sell" && fee >= q * price)) throw new Error("مقدار، قیمت و کارمزد را بررسی کنید.");
   const operationId = id(), ledgerId = id();
@@ -84,13 +84,7 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
       else if (owned > 0) { const avg = basis / owned; basis -= avg * oq; owned -= oq; }
     }
     if (input.type === "sell" && q > owned + 1e-8) throw new Error("مقدار فروش از موجودی دارایی بیشتر است.");
-    let actor: string | null = null;
-    const actorName = input.performedBy.trim();
-    if (actorName) {
-      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers).where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
-      actor = member?.id ?? id();
-      if (!member) await tx.insert(familyMembers).values({ id: actor, name: actorName, isActive: true });
-    }
+    const actor = input.performedById;
     const amount = (q * price + (input.type === "buy" ? fee : -fee)).toFixed(2);
     await tx.insert(transactions).values({
       id: ledgerId, type: input.type === "buy" ? "asset_buy" : "asset_sell",
@@ -135,7 +129,7 @@ export async function addDebtInstallment(input: { debtId: string; amount: string
   return { success: true };
 }
 
-export async function payDebtInstallment(input: { installmentId: string; accountId: string; performedBy: string; transactionDate: string }) {
+export async function payDebtInstallment(input: { installmentId: string; accountId: string; performedById: string; transactionDate: string }) {
   await db.transaction(async (tx) => {
     const [installment] = await tx.select().from(debtInstallments).where(eq(debtInstallments.id, input.installmentId)).limit(1);
     if (!installment || installment.status === "paid") throw new Error("این قسط قبلاً پرداخت شده یا پیدا نشد.");
@@ -144,13 +138,7 @@ export async function payDebtInstallment(input: { installmentId: string; account
     if (!debt || debt.status !== "active" || !account) throw new Error("بدهی یا حساب انتخاب‌شده معتبر نیست.");
     const amount = Number(installment.amount);
     if (amount > Number(debt.remainingAmount)) throw new Error("مبلغ قسط از مانده بدهی بیشتر است.");
-    let actor: string | null = null;
-    const actorName = input.performedBy.trim();
-    if (actorName) {
-      const [member] = await tx.select({ id: familyMembers.id }).from(familyMembers).where(and(eq(familyMembers.name, actorName), eq(familyMembers.isActive, true))).limit(1);
-      actor = member?.id ?? id();
-      if (!member) await tx.insert(familyMembers).values({ id: actor, name: actorName, isActive: true });
-    }
+    const actor = input.performedById;
     const ledgerId = id();
     await tx.insert(transactions).values({
       id: ledgerId, type: "adjustment", amount: String(installment.amount),
