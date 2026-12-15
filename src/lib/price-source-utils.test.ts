@@ -13,11 +13,12 @@ describe("price source validation", () => {
     expect(() => readJsonPath({ data: {} }, "data.price")).toThrow();
     expect(() => readJsonPath({}, "__proto__.constructor")).toThrow();
   });
-  it("accepts only finite positive decimal prices", () => {
+  it("accepts only finite positive decimal prices within the safe integer range", () => {
     expect(parsePositivePrice("12345.67")).toBe(12345.67);
     expect(() => parsePositivePrice("0")).toThrow();
     expect(() => parsePositivePrice("-5")).toThrow();
     expect(() => parsePositivePrice("12,345")).toThrow();
     expect(() => parsePositivePrice("NaN")).toThrow();
+    expect(() => parsePositivePrice("9007199254740992")).toThrow();
   });
 });
