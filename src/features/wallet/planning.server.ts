@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, budgets, categories, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
+import { accounts, budgets, categories, familyMembers, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
 
 const id = () => crypto.randomUUID();
 const dateKey = (value: Date | string | null | undefined) => {
@@ -26,6 +26,8 @@ const nextDate = (date: string, frequency: "monthly"|"weekly"|"yearly") => {
 export async function getPlanningSnapshot() {
   const month = monthKey();
   const start = `${month}-01`;
+  const [year, monthNumber] = month.split("-").map(Number);
+  const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
   const [budgetRows, goalRows, recurringRows, spentRows] = await Promise.all([
     db.select({id:budgets.id,categoryId:budgets.categoryId,categoryName:categories.name,amount:budgets.amount,month:budgets.month})
       .from(budgets).innerJoin(categories,eq(budgets.categoryId,categories.id)).where(eq(budgets.month,month)),
@@ -33,7 +35,7 @@ export async function getPlanningSnapshot() {
     db.select({id:recurringExpenses.id,title:recurringExpenses.title,amount:recurringExpenses.amount,frequency:recurringExpenses.frequency,nextDueDate:recurringExpenses.nextDueDate,isActive:recurringExpenses.isActive,accountId:recurringExpenses.accountId,accountName:accounts.name,categoryId:recurringExpenses.categoryId,categoryName:categories.name})
       .from(recurringExpenses).innerJoin(accounts,eq(recurringExpenses.accountId,accounts.id)).leftJoin(categories,eq(recurringExpenses.categoryId,categories.id)).where(eq(recurringExpenses.isActive,true)).orderBy(asc(recurringExpenses.nextDueDate)),
     db.select({categoryId:transactions.categoryId,total:sql<string>`sum(${transactions.amount})`})
-      .from(transactions).where(and(eq(transactions.type,"expense"),gte(transactions.transactionDate,start),lt(transactions.transactionDate,sql`date_add(${start}, interval 1 month)`))).groupBy(transactions.categoryId),
+      .from(transactions).where(and(eq(transactions.type,"expense"),gte(transactions.transactionDate,start),lt(transactions.transactionDate,end))).groupBy(transactions.categoryId),
   ]);
   const spent = new Map(spentRows.map(row=>[row.categoryId ?? "",Number(row.total ?? 0)]));
   return {
@@ -99,9 +101,9 @@ export async function payRecurringExpense(input:{id:string;performedBy:string}) 
     const actorName=input.performedBy.trim();
     if (actorName.length<2) throw new Error("نام ثبت‌کننده را وارد کنید.");
     const ledgerId=id();
-    const [member]=await tx.select({id:sql<string>`id`}).from(sql`family_members`).where(sql`name = ${actorName} and is_active = true`).limit(1) as any;
+    const [member]=await tx.select({id:familyMembers.id}).from(familyMembers).where(and(eq(familyMembers.name,actorName),eq(familyMembers.isActive,true))).limit(1);
     let actorId=member?.id ?? id();
-    if (!member) await tx.insert(sql`family_members`).values({id:actorId,name:actorName,isActive:true});
+    if (!member) await tx.insert(familyMembers).values({id:actorId,name:actorName,isActive:true});
     await tx.insert(transactions).values({id:ledgerId,type:"expense",amount:String(row.amount),fromAccountId:row.accountId,categoryId:row.categoryId,performedById:actorId,description:row.title,transactionDate:todayKey()});
     await tx.update(recurringExpenses).set({nextDueDate:nextDate(dateKey(row.nextDueDate),row.frequency)}).where(eq(recurringExpenses.id,row.id));
   });
