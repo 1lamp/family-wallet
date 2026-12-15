@@ -10,6 +10,7 @@ import { getFinancialReportsFn, searchAdvancedTransactionsFn } from "./reports.f
 type Reports = Awaited<ReturnType<typeof getFinancialReports>>;
 type SearchResult = Awaited<ReturnType<typeof searchAdvancedTransactions>>;
 type Account = WalletSnapshot["accounts"][number];
+type SearchFilters = {query:string;type:"all"|"income"|"expense"|"transfer"|"adjustment"|"asset_buy"|"asset_sell";accountId:string;categoryId:string;fromDate:string;toDate:string};
 const money=(value:number|string)=>toman(Number(value)||0);
 const labels:Record<string,string>={income:"درآمد",expense:"هزینه",transfer:"انتقال",adjustment:"تسویه بدهی/طلب",asset_buy:"خرید دارایی",asset_sell:"فروش دارایی"};
 const typeStyle=(type:string)=>type==="income"?"text-income":type==="expense"?"text-expense":"text-muted-foreground";
@@ -21,7 +22,7 @@ export function ReportsPanel({initial,accounts}:{initial:Reports;accounts:Accoun
  const [month,setMonth]=useState(String(now.getMonth()+1));
  const [report,setReport]=useState(initial);
  const [searchResult,setSearchResult]=useState<SearchResult|null>(null);
- const [filters,setFilters]=useState({query:"",type:"all",accountId:"",categoryId:"",fromDate:"",toDate:""});
+ const [filters,setFilters]=useState<SearchFilters>({query:"",type:"all",accountId:"",categoryId:"",fromDate:"",toDate:""});
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  async function loadReport(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const next=await getFinancialReportsFn({data:{mode,year:Number(year),month:Number(month)}});setReport(next);}catch(err){setError(err instanceof Error?err.message:"گزارش دریافت نشد.");}finally{setBusy(false);}}
@@ -66,7 +67,7 @@ export function ReportsPanel({initial,accounts}:{initial:Reports;accounts:Accoun
    <div><h3 className="font-semibold flex items-center gap-2"><Search size={17}/>جست‌وجوی پیشرفته تراکنش‌ها</h3><p className="mt-1 text-xs text-muted-foreground">جستجو روی کل سوابق ذخیره‌شده انجام می‌شود، نه فقط ۱۰۰ تراکنش اخیر.</p></div>
    <form onSubmit={e=>{e.preventDefault();void runSearch(1);}} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-4">
     <Field label="عبارت جستجو"><input className="form-input" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})} placeholder="شرح، حساب، دسته یا ثبت‌کننده"/></Field>
-    <Field label="نوع تراکنش"><select className="form-input" value={filters.type} onChange={e=>setFilters({...filters,type:e.target.value})}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option><option value="asset_buy">خرید دارایی</option><option value="asset_sell">فروش دارایی</option><option value="adjustment">تسویه بدهی/طلب</option></select></Field>
+    <Field label="نوع تراکنش"><select className="form-input" value={filters.type} onChange={e=>setFilters({...filters,type:e.target.value as SearchFilters["type"]})}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option><option value="asset_buy">خرید دارایی</option><option value="asset_sell">فروش دارایی</option><option value="adjustment">تسویه بدهی/طلب</option></select></Field>
     <Field label="حساب"><select className="form-input" value={filters.accountId} onChange={e=>setFilters({...filters,accountId:e.target.value})}><option value="">همه حساب‌ها</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
     <Field label="دسته‌بندی"><select className="form-input" value={filters.categoryId} onChange={e=>setFilters({...filters,categoryId:e.target.value})}><option value="">همه دسته‌ها</option>{report.categoryOptions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
     <Field label="از تاریخ"><input className="form-input" type="date" value={filters.fromDate} onChange={e=>setFilters({...filters,fromDate:e.target.value})}/></Field>
