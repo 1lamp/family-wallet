@@ -28,7 +28,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
   const fromAccount = alias(accounts, "from_account");
   const toAccount = alias(accounts, "to_account");
 
-  const [accountRows, ledgerRows, recentRows] = await Promise.all([
+  const [accountRows, ledgerRows, recentRows, memberRows] = await Promise.all([
     db
       .select({
         id: accounts.id,
@@ -73,6 +73,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
       .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
       .limit(100),
+    db.select({ id: familyMembers.id, name: familyMembers.name }).from(familyMembers).where(eq(familyMembers.isActive, true)).orderBy(familyMembers.createdAt),
   ]);
 
   accountRows.sort((a, b) => {
@@ -132,6 +133,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
 
   return {
     accounts: mappedAccounts,
+    members: memberRows,
     transactions: recentRows.map((row) => ({
       ...row,
       amount: String(row.amount),
