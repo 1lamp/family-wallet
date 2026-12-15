@@ -22,7 +22,7 @@ const accountFields = {
 };
 const accountSchema = z.object({
   ...accountFields,
-  initialBalance: z.string().regex(/^\\d{1,15}$/),
+  initialBalance: z.string().regex(/^\d{1,15}$/),
 }).superRefine((value, context) => {
   if (value.accountType === "bank" && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
   if (value.cardNumber.trim() && !isValidIranianCard(value.cardNumber)) context.addIssue({ code: "custom", path: ["cardNumber"], message: "شماره کارت معتبر نیست." });
