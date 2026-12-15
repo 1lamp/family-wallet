@@ -36,17 +36,17 @@ export const iranianBanks: BankInfo[] = [
 export function normalizeDigits(value: string) {
   return value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 }
-export function normalizeFinancialNumber(value: string) { return normalizeDigits(value).replace(/[\\s-]/g, "").toUpperCase(); }
+export function normalizeFinancialNumber(value: string) { return normalizeDigits(value).replace(/[\s-]/g, "").toUpperCase(); }
 export function isValidIranianCard(value: string) {
   const card = normalizeFinancialNumber(value);
-  if (!/^\\d{16}$/.test(card)) return false;
+  if (!/^\d{16}$/.test(card)) return false;
   let sum = 0;
   for (let i = 0; i < card.length; i++) { let digit = Number(card[i]); if (i % 2 === 0) { digit *= 2; if (digit > 9) digit -= 9; } sum += digit; }
   return sum % 10 === 0;
 }
 export function isValidIranianSheba(value: string) {
   const sheba = normalizeFinancialNumber(value);
-  if (!/^IR\\d{24}$/.test(sheba)) return false;
+  if (!/^IR\d{24}$/.test(sheba)) return false;
   const rearranged = sheba.slice(4) + "1827" + sheba.slice(2, 4);
   let remainder = 0;
   for (const digit of rearranged) remainder = (remainder * 10 + Number(digit)) % 97;
@@ -58,6 +58,6 @@ export function detectIranianBank(cardValue: string, shebaValue: string) {
     const bank = iranianBanks.flatMap((item) => item.cardBins.map((bin) => ({ item, bin }))).filter(({ bin }) => card.startsWith(bin)).sort((a, b) => b.bin.length - a.bin.length)[0]?.item;
     if (bank) return { bankName: bank.name, source: "card" as const, valid: card.length === 16 ? isValidIranianCard(card) : null };
   }
-  if (/^IR\\d{24}$/.test(sheba)) { const bank = iranianBanks.find((item) => item.ibanCode === sheba.slice(4, 7)); if (bank) return { bankName: bank.name, source: "sheba" as const, valid: isValidIranianSheba(sheba) }; }
+  if (/^IR\d{24}$/.test(sheba)) { const bank = iranianBanks.find((item) => item.ibanCode === sheba.slice(4, 7)); if (bank) return { bankName: bank.name, source: "sheba" as const, valid: isValidIranianSheba(sheba) }; }
   return { bankName: null, source: null, valid: null };
 }
