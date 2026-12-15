@@ -1,9 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { WalletDashboard } from "@/features/wallet/dashboard";
 import { getWalletSnapshotFn } from "@/features/wallet/ledger/ledger.functions";
+import { getAssetsDebtsSnapshotFn } from "@/features/wallet/assets-debts.functions";
 
 export const Route = createFileRoute("/")({
-  loader: async () => ({ snapshot: await getWalletSnapshotFn() }),
+  loader: async () => {
+    const [snapshot, portfolio] = await Promise.all([getWalletSnapshotFn(), getAssetsDebtsSnapshotFn()]);
+    return { snapshot, portfolio };
+  },
   head: () => ({
     meta: [
       { title: "داشبورد خانواده | Family Wallet" },
@@ -15,6 +19,6 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const { snapshot } = Route.useLoaderData();
-  return <WalletDashboard snapshot={snapshot} />;
+  const { snapshot, portfolio } = Route.useLoaderData();
+  return <WalletDashboard snapshot={snapshot} portfolio={portfolio} />;
 }
