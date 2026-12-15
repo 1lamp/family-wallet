@@ -53,7 +53,6 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
     {section === "assets" && <section>
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><Coins size={16}/>دارایی‌ها و سرمایه‌گذاری‌ها</h3><Button size="sm" onClick={()=>{setError("");setDialog("asset");}}><Plus size={14}/>دارایی جدید</Button></div>
       {portfolio.assets.length ? <div className="w-full min-w-0 overflow-hidden"><table className="transaction-table"><thead><tr><th>دارایی</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت مبنا</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{portfolio.assets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.symbol ? ` · ${a.symbol}` : ""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td>{a.hasMarketPrice ? money(a.latestPrice ?? 0) : <span className="text-muted-foreground">بهای خرید</span>}</td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button><Button size="sm" variant="ghost" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}>قیمت روز</Button></div></td></tr>)}</tbody></table></div> : <Empty>هنوز دارایی ثبت نشده است. ابتدا یک دارایی بسازید و سپس خرید آن را ثبت کنید.</Empty>}
-    </section>
     </section>}
     {section === "debts" && <section>
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><HandCoins size={16}/>بدهی‌ها و مطالبات</h3><Button size="sm" onClick={()=>{setError("");setDialog("debt");}}><Plus size={14}/>ثبت بدهی یا طلب</Button></div>
@@ -62,8 +61,6 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
         <div className="mt-3 flex flex-wrap gap-2">{d.status==="active" && <Button size="sm" variant="outline" onClick={()=>{setDebtId(d.id);setInstallmentId("");setInstallment({amount:"",dueDate:today(),description:""});setDialog("installment");}}>افزودن قسط</Button>}</div>
         {d.installments.length>0 && <div className="mt-3 grid gap-2">{d.installments.map(i=><div key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"><span>{money(i.amount)} تومان · {jalaliDate(i.dueDate)} <small className="text-muted-foreground">{i.status==="paid"?"پرداخت‌شده":i.status==="overdue"?"معوق":"در انتظار"}</small></span>{i.status!=="paid" && d.status==="active" && <Button size="sm" disabled={!accounts.length} onClick={()=>{setInstallmentId(i.id);setPayment({accountId:accounts[0]?.id??"",transactionDate:today()});setDialog("operation");}}>ثبت پرداخت/دریافت</Button>}</div>)}</div>}
       </article>)}</div> : <Empty>هنوز بدهی یا طلبی ثبت نشده است.</Empty>}
-    </section>
-
     </section>}
     <Dialog open={dialog!==null} onOpenChange={v=>{if(!v)setDialog(null);}}>
       <DialogContent className="wallet-dialog" dir="rtl">
