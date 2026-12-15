@@ -241,6 +241,8 @@ export async function archiveWalletAccount(id: string) {
 export async function addLedgerTransaction(input: {
   type: "income" | "expense" | "transfer";
   amount: string;
+  feeAmount: string;
+  isBankTransfer: boolean;
   fromAccountId: string | null;
   toAccountId: string | null;
   description: string;
@@ -279,6 +281,14 @@ export async function addLedgerTransaction(input: {
       description: input.description.trim() || null,
       transactionDate: new Date(`${input.transactionDate}T00:00:00.000Z`),
     });
+    if (input.type === "expense" && input.isBankTransfer && Number(input.feeAmount) > 0) {
+      await tx.insert(transactions).values({
+        id: crypto.randomUUID(), type: "expense", amount: input.feeAmount,
+        fromAccountId: input.fromAccountId, toAccountId: null, categoryId: null,
+        performedById, description: `کارمزد انتقال بانکی${input.description.trim() ? ` · ${input.description.trim()}` : ""}`,
+        transactionDate: new Date(`${input.transactionDate}T00:00:00.000Z`),
+      });
+    }
   });
   return { id };
 }
