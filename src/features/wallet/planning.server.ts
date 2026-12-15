@@ -66,26 +66,18 @@ export async function getPlanningSnapshot() {
   };
 }
 
-async function ensureExpenseCategory(tx: PlanningTransaction, name: string) {
-  const clean = name.trim();
-  if (!clean) return null;
-  const [found] = await tx.select({id:categories.id}).from(categories).where(and(eq(categories.name,clean),eq(categories.type,"expense"))).limit(1);
-  if (found) return found.id;
-  const categoryId=id();
-  await tx.insert(categories).values({id:categoryId,name:clean,normalizedName:clean.normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").trim().toLocaleLowerCase("fa"),type:"expense",isActive:true});
-  return categoryId;
-}
-
-export async function saveBudget(input:{category:string;month:string;amount:string}) {
+export async function saveBudget(input:{categoryId:string;month:string;amount:string}) {
   const monthNumber=Number(input.month.slice(5,7));
-  if (!validMoney(input.amount) || !/^\d{4}-\d{2}$/.test(input.month) || monthNumber<1 || monthNumber>12) throw new Error("ماه یا مبلغ بودجه معتبر نیست.");
-  await db.transaction(async tx=>{
-    const categoryId=await ensureExpenseCategory(tx,input.category);
-    if (!categoryId) throw new Error("نام دسته‌بندی را وارد کنید.");
-    const [existing]=await tx.select({id:budgets.id}).from(budgets).where(and(eq(budgets.categoryId,categoryId),eq(budgets.month,input.month))).limit(1);
-    if (existing) await tx.update(budgets).set({amount:input.amount}).where(eq(budgets.id,existing.id));
-    else await tx.insert(budgets).values({id:id(),categoryId,month:input.month,amount:input.amount});
-  });
+  if (!validMoney(input.amount) || !/^\d{4}-\d{2}$/.test(input.month) || monthNumber<1 || monthNumber>12) {
+    throw new Error("ماه یا مبلغ بودجه معتبر نیست.");
+  }
+  const [category]=await db.select({id:categories.id}).from(categories)
+    .where(and(eq(categories.id,input.categoryId),eq(categories.type,"expense"),eq(categories.isActive,true))).limit(1);
+  if (!category) throw new Error("دسته‌بندی هزینه انتخاب‌شده فعال یا معتبر نیست.");
+  const [existing]=await db.select({id:budgets.id}).from(budgets)
+    .where(and(eq(budgets.categoryId,category.id),eq(budgets.month,input.month))).limit(1);
+  if (existing) await db.update(budgets).set({amount:input.amount}).where(eq(budgets.id,existing.id));
+  else await db.insert(budgets).values({id:id(),categoryId:category.id,month:input.month,amount:input.amount});
   return {success:true};
 }
 
@@ -104,13 +96,17 @@ export async function contributeToGoal(input:{goalId:string;amount:string}) {
   return {success:true};
 }
 
-export async function createRecurringExpense(input:{title:string;amount:string;accountId:string;category:string;frequency:"monthly"|"weekly"|"yearly";nextDueDate:string}) {
+export async function createRecurringExpense(input:{title:string;amount:string;accountId:string;categoryId:string|null;frequency:"monthly"|"weekly"|"yearly";nextDueDate:string}) {
   if (!validMoney(input.amount) || !/^\d{4}-\d{2}-\d{2}$/.test(input.nextDueDate)) throw new Error("مبلغ یا تاریخ هزینه دوره‌ای معتبر نیست.");
   await db.transaction(async tx=>{
     const [account]=await tx.select({id:accounts.id}).from(accounts).where(and(eq(accounts.id,input.accountId),eq(accounts.isActive,true))).limit(1);
     if (!account) throw new Error("حساب انتخاب‌شده فعال نیست.");
-    const categoryId=await ensureExpenseCategory(tx,input.category);
-    await tx.insert(recurringExpenses).values({id:id(),title:input.title.trim(),amount:input.amount,accountId:input.accountId,categoryId,frequency:input.frequency,nextDueDate:dateValue(input.nextDueDate),isActive:true});
+    if (input.categoryId) {
+      const [category]=await tx.select({id:categories.id}).from(categories)
+        .where(and(eq(categories.id,input.categoryId),eq(categories.type,"expense"),eq(categories.isActive,true))).limit(1);
+      if (!category) throw new Error("دسته‌بندی هزینه انتخاب‌شده فعال یا معتبر نیست.");
+    }
+    await tx.insert(recurringExpenses).values({id:id(),title:input.title.trim(),amount:input.amount,accountId:input.accountId,categoryId:input.categoryId,frequency:input.frequency,nextDueDate:dateValue(input.nextDueDate),isActive:true});
   });
   return {success:true};
 }
