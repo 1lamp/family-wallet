@@ -1,1441 +1,188 @@
-
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import {
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  Bell,
-  CalendarDays,
-  ChartNoAxesCombined,
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
-  Coins,
-  CreditCard,
-  Ellipsis,
-  FileChartColumn,
-  Flag,
-  Landmark,
-  LayoutDashboard,
-  Menu,
-  Moon,
-  Plus,
-  Repeat2,
-  Search,
-  Settings2,
-  ShieldCheck,
-  ShoppingBag,
-  Sun,
-  Target,
-  TrendingUp,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
+  Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell,
+  CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleHelp,
+  Coins, CreditCard, FileChartColumn, Flag, Landmark, LayoutDashboard, Menu,
+  Moon, Plus, Repeat2, Search, Settings2, ShieldCheck, ShoppingBag, Sun,
+  Target, Users, Wallet, type LucideIcon,
+} from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
-
+  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from "recharts";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { faNumber, jalaliDate, toman } from "@/lib/persian";
+import type { WalletSnapshot } from "./ledger/ledger.server";
 import {
-  AllocationChart,
-  NetWorthChart,
-} from '@/components/finance/wallet-charts';
+  archiveWalletAccountFn, createLedgerTransactionFn, createWalletAccountFn,
+  updateWalletAccountFn,
+} from "./ledger/ledger.functions";
 
-import { TransactionPreview } from '@/components/finance/transaction-preview';
-
-import {
-  allocation,
-  demoAccounts,
-  demoTransactions,
-  typeLabels,
-  type PreviewTransaction,
-  type TransactionType,
-} from './demo-data';
-
-import { financialEffect } from './preview-rules';
-import { faNumber, jalaliDate, toman } from '@/lib/persian';
-import type { WalletAccount } from './accounts/account-types';
-
-type Panel =
-  | 'transactions'
-  | 'accounts'
-  | 'assets'
-  | 'reminders'
-  | 'settings'
-  | 'menu'
-  | 'details'
-  | 'budgets'
-  | 'goals'
-  | null;
-
-const navGroups: {
-  label: string;
-  items: {
-    label: string;
-    icon: LucideIcon;
-    panel?: Exclude<Panel, null>;
-    active?: boolean;
-    pending?: boolean;
-  }[];
-}[] = [
-  {
-    label: 'نمای کلی',
-    items: [
-      { label: 'داشبورد', icon: LayoutDashboard, active: true },
-      { label: 'تراکنش‌ها', icon: ArrowLeftRight, panel: 'transactions' },
-      { label: 'حساب‌های بانکی', icon: Landmark, panel: 'accounts' },
-    ],
-  },
-  {
-    label: 'دارایی و برنامه‌ریزی',
-    items: [
-      { label: 'دارایی‌ها و سرمایه‌گذاری', icon: Coins, panel: 'assets' },
-      { label: 'بدهی‌ها و مطالبات', icon: CreditCard, panel: 'reminders' },
-      { label: 'بودجه‌ها', icon: ChartNoAxesCombined, panel: 'budgets' },
-      { label: 'اهداف مالی', icon: Flag, panel: 'goals' },
-      { label: 'تراکنش‌های دوره‌ای', icon: Repeat2, panel: 'reminders' },
-    ],
-  },
-  {
-    label: 'مدیریت',
-    items: [
-      { label: 'گزارش‌ها', icon: FileChartColumn, pending: true },
-      { label: 'تنظیمات', icon: Settings2, panel: 'settings' },
-    ],
-  },
+type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | null;
+type AccountType = "bank" | "cash" | "wallet" | "other";
+type TransactionType = "income" | "expense" | "transfer";
+const accountTypeLabels: Record<AccountType, string> = { bank: "حساب بانکی", cash: "وجه نقد", wallet: "کیف پول", other: "سایر" };
+const transactionLabels: Record<TransactionType, string> = { income: "درآمد", expense: "هزینه", transfer: "انتقال" };
+const navGroups: { label: string; items: { label: string; icon: LucideIcon; panel?: Exclude<Panel, null>; active?: boolean }[] }[] = [
+  { label: "نمای کلی", items: [
+    { label: "داشبورد", icon: LayoutDashboard, active: true },
+    { label: "تراکنش‌ها", icon: ArrowLeftRight, panel: "transactions" },
+    { label: "حساب‌های بانکی", icon: Landmark, panel: "accounts" },
+  ]},
+  { label: "دارایی و برنامه‌ریزی", items: [
+    { label: "دارایی‌ها و سرمایه‌گذاری", icon: Coins, panel: "assets" },
+    { label: "بدهی‌ها و مطالبات", icon: CreditCard, panel: "reminders" },
+    { label: "بودجه‌ها", icon: ChartNoAxesCombined, panel: "budgets" },
+    { label: "اهداف مالی", icon: Flag, panel: "goals" },
+    { label: "تراکنش‌های دوره‌ای", icon: Repeat2, panel: "reminders" },
+  ]},
+  { label: "مدیریت", items: [
+    { label: "گزارش‌ها", icon: FileChartColumn, panel: "transactions" },
+    { label: "تنظیمات", icon: Settings2, panel: "settings" },
+  ]},
 ];
-
 const panelTitles: Record<Exclude<Panel, null>, string> = {
-  transactions: 'تراکنش‌های خانواده',
-  accounts: 'حساب‌های بانکی',
-  assets: 'ترکیب دارایی‌های خانواده',
-  reminders: 'پرداخت‌های پیش رو',
-  settings: 'تنظیمات نمایش',
-  menu: 'کیف پول خانواده',
-  details: 'جزئیات تراکنش',
-  budgets: 'بودجه آذر ماه',
-  goals: 'اهداف مالی خانواده',
+  transactions: "تراکنش‌های خانواده", accounts: "حساب‌های بانکی",
+  assets: "دارایی‌ها و سرمایه‌گذاری", reminders: "بدهی‌ها و پرداخت‌های پیش رو",
+  settings: "تنظیمات نمایش", menu: "منوی کیف پول خانواده",
+  budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده",
 };
+const money = (value: number | string) => toman(Number(value) || 0);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const toEnglishDigits = (value: string) => value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-const tones: Record<TransactionType, string> = {
-  income: 'bg-income-soft text-income',
-  expense: 'bg-expense-soft text-expense',
-  transfer: 'bg-secondary text-secondary-foreground',
-  purchase: 'bg-warning-soft text-warning',
-  sale: 'bg-income-soft text-income',
-  debt: 'bg-expense-soft text-expense',
-  receivable: 'bg-secondary text-secondary-foreground',
-};
-
-const transactionIcons: Record<TransactionType, LucideIcon> = {
-  income: ArrowDownLeft,
-  expense: ShoppingBag,
-  transfer: ArrowLeftRight,
-  purchase: Coins,
-  sale: TrendingUp,
-  debt: CreditCard,
-  receivable: CreditCard,
-};
-
-const accountTypeLabels: Record<WalletAccount['accountType'], string> = {
-  bank: 'حساب بانکی',
-  cash: 'وجه نقد',
-  wallet: 'کیف پول',
-  other: 'سایر',
-};
-
-export function WalletDashboard({
-  accounts,
-}: {
-  accounts: WalletAccount[];
-}) {
+export function WalletDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
-  const [period, setPeriod] = useState<'6m' | 'year'>('6m');
-  const [month, setMonth] = useState('azar');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [selected, setSelected] = useState<PreviewTransaction | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(null);
-  const [form, setForm] = useState(false);
-  const [formType, setFormType] = useState<TransactionType>('expense');
-  const [formKey, setFormKey] = useState(0);
   const [dark, setDark] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [accountDialog, setAccountDialog] = useState(false);
+  const [transactionDialog, setTransactionDialog] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [accountDraft, setAccountDraft] = useState({ name: "", bankName: "", accountType: "bank" as AccountType, initialBalance: "0" });
+  const [txDraft, setTxDraft] = useState({ type: "expense" as TransactionType, amount: "", fromAccountId: "", toAccountId: "", description: "", category: "", performedBy: "", transactionDate: today() });
+  const accounts = snapshot.accounts;
+  const filtered = useMemo(() => snapshot.transactions.filter(t => {
+    const kindOk = filter === "all" || t.type === filter;
+    const text = `${t.description ?? ""} ${t.category ?? ""} ${t.actor ?? ""} ${t.fromAccountName ?? ""} ${t.toAccountName ?? ""}`;
+    return kindOk && text.toLocaleLowerCase().includes(search.toLocaleLowerCase());
+  }), [snapshot.transactions, filter, search]);
+  const monthlySaving = snapshot.totals.income - snapshot.totals.expense;
+  const savingRate = snapshot.totals.income > 0 ? Math.round(monthlySaving / snapshot.totals.income * 100) : 0;
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-  }, [dark]);
-
-  const monthNumbers =
-    month === 'azar'
-      ? {
-          income: '۹۲٬۰۰۰٬۰۰۰',
-          expense: '۳۴٬۶۵۰٬۰۰۰',
-          saving: '۵۷٬۳۵۰٬۰۰۰',
-          ratio: '۶۲٫۳٪',
-        }
-      : {
-          income: '۸۸٬۰۰۰٬۰۰۰',
-          expense: '۳۹٬۲۰۰٬۰۰۰',
-          saving: '۴۸٬۸۰۰٬۰۰۰',
-          ratio: '۵۵٫۵٪',
-        };
-
-  const filtered = demoTransactions.filter(
-    (item) =>
-      (filter === 'all' || item.type === filter) &&
-      `${item.description} ${item.category} ${item.actor} ${
-        demoAccounts.find((account) => account.id === item.account)?.bank ?? ''
-      }`.includes(search),
-  );
-
-  const selectedAccount = accounts.find(
-    (item) => item.id === accountId,
-  );
-
-  function openForm(type: TransactionType = 'expense') {
-    setPanel(null);
-    setFormType(type);
-    setFormKey((value) => value + 1);
-    setForm(true);
+  async function refresh() { await router.invalidate(); }
+  function openAccount(account?: WalletSnapshot["accounts"][number]) {
+    setError(""); setEditingId(account?.id ?? null);
+    setAccountDraft(account
+      ? { name: account.name, bankName: account.bankName ?? "", accountType: account.accountType as AccountType, initialBalance: account.initialBalance }
+      : { name: "", bankName: "", accountType: "bank", initialBalance: "0" });
+    setAccountDialog(true);
   }
-
-  function openPanel(next: Panel) {
-    setAccountId(null);
-    setPanel(next);
+  async function saveAccount(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      if (editingId) await updateWalletAccountFn({ data: { id: editingId, name: accountDraft.name, bankName: accountDraft.bankName, accountType: accountDraft.accountType } });
+      else await createWalletAccountFn({ data: { ...accountDraft, initialBalance: toEnglishDigits(accountDraft.initialBalance) } });
+      setAccountDialog(false); setEditingId(null); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "ذخیره حساب انجام نشد."); }
+    finally { setBusy(false); }
   }
-
-  function openTransaction(transaction: PreviewTransaction) {
-    setSelected(transaction);
-    setPanel('details');
+  async function saveTransaction(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      await createLedgerTransactionFn({ data: {
+        ...txDraft, amount: toEnglishDigits(txDraft.amount),
+        fromAccountId: txDraft.type === "income" ? null : txDraft.fromAccountId || null,
+        toAccountId: txDraft.type === "expense" ? null : txDraft.toAccountId || null,
+      }});
+      setTransactionDialog(false);
+      setTxDraft({ type: "expense", amount: "", fromAccountId: "", toAccountId: "", description: "", category: "", performedBy: "", transactionDate: today() });
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "ثبت تراکنش انجام نشد."); }
+    finally { setBusy(false); }
   }
-
-  function openAccount(id: string) {
-    setAccountId(id);
-    setPanel('accounts');
+  async function archiveAccount(id: string) {
+    if (!window.confirm("این حساب غیرفعال شود؟ سوابق قبلی آن حفظ می‌شود.")) return;
+    setBusy(true); setError("");
+    try { await archiveWalletAccountFn({ data: { id } }); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "غیرفعال‌سازی حساب انجام نشد."); }
+    finally { setBusy(false); }
   }
+  function openPanel(next: Panel) { setPanel(next); setError(""); }
 
-  function renderAccountList() {
-    if (accounts.length === 0) {
-      return (
-        <div className="empty-state">
-          هنوز حسابی در سیستم ثبت نشده است.
-        </div>
-      );
-    }
+  return <div className={`wallet-app ${collapsed ? "sidebar-collapsed" : ""}`} dir="rtl">
+    <aside className="wallet-sidebar" aria-label="منوی اصلی">
+      <div className="wallet-brand"><div className="brand-mark"><Wallet size={24} strokeWidth={1.6}/></div><div className="brand-copy"><div className="brand-name">کیف پول خانواده</div><div className="brand-caption">Family Wallet</div></div></div>
+      <Button variant="ghost" size="icon" className="collapse-control" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronLeft/> : <ChevronRight/>}</Button>
+      <nav>{navGroups.map(group => <div key={group.label}><div className="sidebar-label">{group.label}</div>{group.items.map(item => <Button key={item.label} variant={item.active ? "navigationActive" : "navigation"} className="wallet-navigation" onClick={() => openPanel(item.panel ?? null)} aria-current={item.active ? "page" : undefined}><item.icon strokeWidth={1.7}/><span className="nav-copy">{item.label}</span>{item.active && <span className="nav-active-dot"/>}</Button>)}</div>)}</nav>
+      <div className="sidebar-bottom"><div className="family-chip"><div className="family-avatar"><Users size={17}/></div><div className="family-copy"><p className="text-xs font-medium">خانواده ما</p><p className="mt-1 text-[10px] text-muted-foreground">یک خانواده، یک کیف پول</p></div></div><Button variant="navigation" className="wallet-navigation" onClick={() => openPanel("settings")}><CircleHelp/><span className="nav-copy">تنظیمات نمایش</span></Button></div>
+    </aside>
 
-    return accounts.map((account) => (
-      <Button
-        key={account.id}
-        variant="ghost"
-        className="account-button"
-        onClick={() => openAccount(account.id)}
-      >
-        <div className="account-record w-full">
-          <span className="bank-mark bank-blue">
-            {(account.bankName || account.name).slice(0, 2)}
-          </span>
+    <div className="wallet-main">
+      <header className="wallet-topbar"><div className="breadcrumb"><span className="text-muted-foreground">کیف پول خانواده</span><ChevronLeft size={13} className="text-muted-foreground"/><span className="font-medium">داشبورد</span></div>
+        <div className="topbar-actions"><span className="demo-badge">دفتر مالی واقعی</span><IconButton label="جستجوی تراکنش" icon={Search} onClick={() => openPanel("transactions")}/><IconButton label={dark ? "پوسته روشن" : "پوسته تیره"} icon={dark ? Sun : Moon} onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); }}/><IconButton label="یادآوری‌ها" icon={Bell} onClick={() => openPanel("reminders")}/><span className="topbar-divider"/><div className="topbar-member text-xs">خانواده<span className="mt-1 block text-[9px] text-muted-foreground">کیف پول مشترک</span></div><div className="family-avatar"><Users size={16}/></div></div>
+      </header>
 
-          <div className="account-copy">
-            {account.name}
-            <small>
-              {account.bankName || accountTypeLabels[account.accountType]}
-            </small>
-          </div>
+      <main className="wallet-content">
+        <div className="page-heading"><div><h1>نمای کلی خانواده</h1><p className="page-subtitle">گزارش بر اساس اطلاعات ثبت‌شده در دفتر مالی · مبالغ به تومان</p></div><div className="heading-actions"><Button variant="outline" onClick={() => openAccount()}><Plus size={16}/>حساب جدید</Button><Button onClick={() => { setError(""); setTransactionDialog(true); }} disabled={accounts.length === 0}><Plus size={16}/>تراکنش جدید</Button></div></div>
+        {error && !accountDialog && !transactionDialog && <p className="form-error mb-3" role="alert">{error}</p>}
 
-          <div className="account-amount">
-            {toman(Number(account.initialBalance))}
-            <small>تومان</small>
-          </div>
+        <section className="metrics-grid" aria-label="خلاصه مالی واقعی">
+          <Metric label="موجودی کل حساب‌ها" value={money(snapshot.totals.balance)} icon={Wallet} featured note={`${faNumber(accounts.length)} حساب فعال`}/>
+          <Metric label="درآمد ماه جاری" value={money(snapshot.totals.income)} icon={ArrowDownLeft} note="از تراکنش‌های ثبت‌شده"/>
+          <Metric label="هزینه ماه جاری" value={money(snapshot.totals.expense)} icon={ArrowUpRight} note="بدون احتساب انتقال‌ها"/>
+          <Metric label="خالص جریان ماه" value={money(snapshot.totals.netFlow)} icon={Activity} note="درآمد منهای هزینه"/>
+        </section>
 
-          <ChevronLeft size={15} />
-        </div>
-      </Button>
-    ));
-  }
+        <section className="monthly-overview" aria-label="جریان مالی ماه جاری"><span className="monthly-label">این ماه</span><div className="monthly-item"><span className="monthly-symbol bg-income-soft text-income"><ArrowDownLeft size={15}/></span><span className="text-muted-foreground">درآمد</span><strong className="monthly-value text-income">{money(snapshot.totals.income)}</strong><span className="currency">تومان</span></div><span className="monthly-divider"/><div className="monthly-item"><span className="monthly-symbol bg-expense-soft text-expense"><ArrowUpRight size={15}/></span><span className="text-muted-foreground">هزینه</span><strong className="monthly-value text-expense">{money(snapshot.totals.expense)}</strong><span className="currency">تومان</span></div><span className="monthly-divider"/><div className="monthly-item"><span className="monthly-symbol bg-accent text-primary"><Wallet size={14}/></span><span className="text-muted-foreground">پس‌انداز</span><strong className="monthly-value">{money(monthlySaving)}</strong><span className="currency">تومان</span></div><span className="savings-rate">نرخ پس‌انداز <strong className="mr-1 font-medium text-primary">{faNumber(savingRate)}٪</strong></span></section>
 
-  return (
-    <div
-      className={`wallet-app ${collapsed ? 'sidebar-collapsed' : ''}`}
-      dir="rtl"
-    >
-      <aside className="wallet-sidebar" aria-label="منوی اصلی">
-        <div className="wallet-brand">
-          <div className="brand-mark">
-            <Wallet size={24} strokeWidth={1.6} />
-          </div>
-
-          <div className="brand-copy">
-            <div className="brand-name">کیف پول خانواده</div>
-            <div className="brand-caption">Family Wallet</div>
-          </div>
-        </div>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="collapse-control"
-          aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          {collapsed ? <ChevronLeft /> : <ChevronRight />}
-        </Button>
-
-        <nav>
-          {navGroups.map((group) => (
-            <div key={group.label}>
-              <div className="sidebar-label">{group.label}</div>
-
-              {group.items.map((item) => (
-                <Button
-                  key={item.label}
-                  variant={
-                    item.active ? 'navigationActive' : 'navigation'
-                  }
-                  disabled={item.pending}
-                  title={
-                    item.pending
-                      ? 'پس از تأیید این طراحی'
-                      : item.label
-                  }
-                  aria-current={item.active ? 'page' : undefined}
-                  onClick={() =>
-                    item.panel
-                      ? openPanel(item.panel)
-                      : setPanel(null)
-                  }
-                >
-                  <item.icon strokeWidth={1.7} />
-                  <span className="nav-copy">{item.label}</span>
-                  {item.active && <span className="nav-active-dot" />}
-                </Button>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="family-chip">
-            <div className="family-avatar">
-              <Users size={17} />
-            </div>
-
-            <div className="family-copy">
-              <p className="text-xs font-medium">خانواده ما</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                یک خانواده، یک کیف پول
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant="navigation"
-            onClick={() => openPanel('settings')}
-          >
-            <CircleHelp strokeWidth={1.7} />
-            <span className="nav-copy">درباره این پیش‌نمایش</span>
-          </Button>
-        </div>
-      </aside>
-
-      <div className="wallet-main">
-        <header className="wallet-topbar">
-          <div className="breadcrumb">
-            <span className="text-muted-foreground">
-              کیف پول خانواده
-            </span>
-            <ChevronLeft size={13} className="text-muted-foreground" />
-            <span className="font-medium">داشبورد</span>
-          </div>
-
-          <div className="topbar-actions">
-            <span className="demo-badge">داده‌های نمونه</span>
-
-            <IconButton
-              label="جستجوی تراکنش"
-              icon={Search}
-              onClick={() => openPanel('transactions')}
-            />
-
-            <IconButton
-              label={dark ? 'پوسته روشن' : 'پوسته تیره'}
-              icon={dark ? Sun : Moon}
-              onClick={() => setDark((value) => !value)}
-            />
-
-            <div className="relative">
-              <IconButton
-                label="یادآوری‌ها"
-                icon={Bell}
-                onClick={() => openPanel('reminders')}
-              />
-              <span className="notification-dot" />
-            </div>
-
-            <span className="topbar-divider" />
-
-            <div className="topbar-member text-xs">
-              بهنام
-              <span className="mt-1 block text-[9px] text-muted-foreground">
-                عضو نمونه
-              </span>
-            </div>
-
-            <div className="family-avatar">ب ر</div>
-          </div>
-        </header>
-
-        <main className="wallet-content">
-          <div className="page-heading">
-            <div>
-              <h1>نمای کلی خانواده</h1>
-              <p className="page-subtitle">
-                دوشنبه، ۱۶ آذر ۱۴۰۵
-                <span className="mx-1">·</span>
-                همه‌چیز، در یک نگاه
-              </p>
-            </div>
-
-            <div className="heading-actions">
-              <label className="period-select">
-                <CalendarDays size={15} />
-                <select
-                  aria-label="ماه گزارش"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                >
-                  <option value="azar">آذر ۱۴۰۵</option>
-                  <option value="aban">آبان ۱۴۰۵</option>
-                </select>
-              </label>
-
-              <Button onClick={() => openForm()}>
-                <Plus size={16} />
-                تراکنش جدید
-              </Button>
-            </div>
-          </div>
-
-          <section
-            className="metrics-grid"
-            aria-label="خلاصه مالی نمونه"
-          >
-            <Metric
-              label="خالص دارایی خانواده"
-              value="۲٬۴۸۶٬۰۰۰٬۰۰۰"
-              icon={Wallet}
-              featured
-              change="۸٫۱٪"
-              note="نسبت به ماه قبل"
-            />
-
-            <Metric
-              label="موجودی حساب‌ها و نقد"
-              value="۴۸۶٬۰۰۰٬۰۰۰"
-              icon={Landmark}
-              change="۵٫۴٪"
-              note="در ۴ حساب بانکی"
-            />
-
-            <Metric
-              label="ارزش سرمایه‌گذاری‌ها"
-              value="۲٬۰۰۰٬۰۰۰٬۰۰۰"
-              icon={ChartNoAxesCombined}
-              change="۹٫۲٪"
-              note="طلا، صندوق و سهام"
-            />
-
-            <Metric
-              label="بدهی‌های خانواده"
-              value="۱۲۰٬۰۰۰٬۰۰۰"
-              icon={CreditCard}
-              note="مطالبات: ۱۲۰٬۰۰۰٬۰۰۰ تومان"
-            />
+        <div className="analysis-band">
+          <section className="trend-section"><div className="section-heading"><h2>روند شش‌ماهه درآمد و هزینه</h2><span className="text-[10px] text-muted-foreground">داده‌های ثبت‌شده</span></div>
+            {snapshot.trend.some(t => t.income || t.expense) ? <div className="trend-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={snapshot.trend} margin={{top:10,right:10,left:0,bottom:0}}><CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 5"/><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill:"var(--muted-foreground)",fontSize:10}}/><YAxis axisLine={false} tickLine={false} width={44} tickFormatter={v => faNumber(Math.round(Number(v)/1000000))+"م"} tick={{fill:"var(--muted-foreground)",fontSize:10}}/><Tooltip formatter={(v) => `${money(Number(v))} تومان`}/><Bar dataKey="income" name="درآمد" fill="var(--income)" radius={[4,4,0,0]}/><Bar dataKey="expense" name="هزینه" fill="var(--expense)" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div> : <div className="empty-state">پس از ثبت درآمد یا هزینه، روند شش‌ماهه در این نمودار نمایش داده می‌شود.</div>}
           </section>
-
-          <section
-            className="monthly-overview"
-            aria-label="درآمد و هزینه ماه نمونه"
-          >
-            <span className="monthly-label">
-              {month === 'azar' ? 'این ماه' : 'آبان ماه'}
-            </span>
-
-            <div className="monthly-item">
-              <span className="monthly-symbol bg-income-soft text-income">
-                <ArrowDownLeft size={15} />
-              </span>
-              <span className="text-muted-foreground">درآمد</span>
-              <span className="monthly-value text-income">
-                {monthNumbers.income}
-              </span>
-              <span className="currency">تومان</span>
-            </div>
-
-            <span className="monthly-divider" />
-
-            <div className="monthly-item">
-              <span className="monthly-symbol bg-expense-soft text-expense">
-                <ArrowUpRight size={15} />
-              </span>
-              <span className="text-muted-foreground">هزینه</span>
-              <span className="monthly-value text-expense">
-                {monthNumbers.expense}
-              </span>
-              <span className="currency">تومان</span>
-            </div>
-
-            <span className="monthly-divider" />
-
-            <div className="monthly-item">
-              <span className="monthly-symbol bg-accent text-primary">
-                <Wallet size={14} />
-              </span>
-              <span className="text-muted-foreground">پس‌انداز</span>
-              <span className="monthly-value">
-                {monthNumbers.saving}
-              </span>
-              <span className="currency">تومان</span>
-            </div>
-
-            <span className="savings-rate">
-              نرخ پس‌انداز
-              <strong className="mr-1 font-medium text-primary">
-                {monthNumbers.ratio}
-              </strong>
-            </span>
-          </section>
-
-          <div className="analysis-band">
-            <section className="trend-section">
-              <div className="section-heading">
-                <h2>روند خالص دارایی</h2>
-
-                <div className="segmented" aria-label="بازه نمودار">
-                  <Button
-                    variant="ghost"
-                    className="segment"
-                    aria-pressed={period === '6m'}
-                    onClick={() => setPeriod('6m')}
-                  >
-                    ۶ ماه
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    className="segment"
-                    aria-pressed={period === 'year'}
-                    onClick={() => setPeriod('year')}
-                  >
-                    امسال
-                  </Button>
-                </div>
-              </div>
-
-              <div className="chart-summary">
-                <strong>
-                  ۲٫۴۸۶
-                  <span className="currency">میلیارد تومان</span>
-                </strong>
-
-                <span className="change-positive">
-                  <TrendingUp size={13} />
-                  ۳۴٫۴٪ رشد در شش ماه
-                </span>
-              </div>
-
-              <div className="mt-1 text-[9px] text-muted-foreground">
-                میلیارد تومان
-              </div>
-
-              <NetWorthChart period={period} />
-
-              <div className="chart-legend">
-                <span className="legend-label">
-                  <span className="legend-line" />
-                  سال ۱۴۰۵
-                </span>
-
-                <span className="legend-label">
-                  <span className="legend-line comparison" />
-                  دوره مشابه سال قبل
-                </span>
-              </div>
-            </section>
-
-            <section className="allocation-section">
-              <div className="section-heading">
-                <h2>ترکیب دارایی‌ها</h2>
-
-                <IconButton
-                  icon={Ellipsis}
-                  label="جزئیات دارایی‌ها"
-                  onClick={() => openPanel('assets')}
-                />
-              </div>
-
-              <div className="allocation-layout">
-                <AllocationChart />
-
-                <div className="allocation-legend">
-                  {allocation.map((item, index) => (
-                    <div className="allocation-row" key={item.name}>
-                      <span
-                        className={`legend-dot ${
-                          [
-                            'dot-gold',
-                            'dot-fund',
-                            'dot-cash',
-                            'dot-stock',
-                            'dot-receivable',
-                          ][index] ?? ''
-                        }`}
-                      />
-                      <span>{item.name}</span>
-                      <strong>{item.share}</strong>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="activity-band">
-            <section className="transactions-section">
-              <div className="section-heading">
-                <h2>تراکنش‌های اخیر</h2>
-
-                <Button
-                  variant="link"
-                  className="text-action"
-                  onClick={() => openPanel('transactions')}
-                >
-                  همه تراکنش‌ها
-                  <ArrowLeft />
-                </Button>
-              </div>
-
-              <TransactionTable
-                transactions={demoTransactions}
-                onOpen={openTransaction}
-              />
-            </section>
-
-            <section className="accounts-section">
-              <div className="section-heading">
-                <h2>حساب‌های بانکی</h2>
-
-                <Button
-                  variant="link"
-                  className="text-action"
-                  onClick={() => openPanel('accounts')}
-                >
-                  همه حساب‌ها
-                  <ArrowLeft />
-                </Button>
-              </div>
-
-              {renderAccountList()}
-            </section>
-          </div>
-
-          <div className="planning-band">
-            <section className="planning-section">
-              <div className="section-heading">
-                <h2>
-                  <Target size={15} className="text-muted-foreground" />
-                  بودجه ماهانه
-                </h2>
-
-                <Button
-                  variant="link"
-                  className="text-action"
-                  onClick={() => openPanel('budgets')}
-                >
-                  جزئیات
-                  <ChevronLeft />
-                </Button>
-              </div>
-
-              <div className="planning-label">
-                <span>خرید و مواد غذایی</span>
-                <span className="text-muted-foreground">۷۳٪</span>
-              </div>
-
-              <div className="progress-track">
-                <div className="progress-fill progress-73" />
-              </div>
-
-              <p className="planning-footnote">
-                ۷٬۳۰۰٬۰۰۰ از ۱۰٬۰۰۰٬۰۰۰ تومان
-              </p>
-            </section>
-
-            <section className="planning-section">
-              <div className="section-heading">
-                <h2>
-                  <Flag size={15} className="text-muted-foreground" />
-                  هدف پس‌انداز
-                </h2>
-
-                <Button
-                  variant="link"
-                  className="text-action"
-                  onClick={() => openPanel('goals')}
-                >
-                  جزئیات
-                  <ChevronLeft />
-                </Button>
-              </div>
-
-              <div className="planning-label">
-                <span>سفر خانوادگی</span>
-                <span className="text-primary">۶۸٪</span>
-              </div>
-
-              <div className="progress-track">
-                <div className="progress-fill progress-68" />
-              </div>
-
-              <p className="planning-footnote">
-                ۳۴٬۰۰۰٬۰۰۰ از ۵۰٬۰۰۰٬۰۰۰ تومان
-              </p>
-            </section>
-
-            <section className="planning-section">
-              <div className="section-heading">
-                <h2>
-                  <CalendarDays
-                    size={15}
-                    className="text-muted-foreground"
-                  />
-                  پرداخت پیش رو
-                </h2>
-
-                <Button
-                  variant="link"
-                  className="text-action"
-                  onClick={() => openPanel('reminders')}
-                >
-                  مشاهده
-                  <ChevronLeft />
-                </Button>
-              </div>
-
-              <div className="upcoming-item">
-                <div className="date-tile">
-                  ۲۰
-                  <small>آذر</small>
-                </div>
-
-                <div className="flex-1 text-xs">
-                  قسط وام مسکن
-                  <p className="mt-1 text-[10px] text-muted-foreground">
-                    ۴ روز دیگر
-                  </p>
-                </div>
-
-                <strong className="text-xs font-medium">
-                  ۵٬۰۰۰٬۰۰۰
-                  <span className="currency">تومان</span>
-                </strong>
-              </div>
-            </section>
-          </div>
-
-          <footer className="wallet-footer">
-            <span className="footer-security">
-              <ShieldCheck size={12} />
-              پیش‌نمایش طراحی · تمامی ارقام نمونه هستند
-            </span>
-
-            <span>
-              قیمت دارایی‌ها نمونه است؛ اتصال به بازار انجام نشده است.
-            </span>
-          </footer>
-        </main>
-      </div>
-
-      <nav className="mobile-nav" aria-label="منوی موبایل">
-        <Button variant="ghost" aria-current="page" onClick={() => setPanel(null)}>
-          <LayoutDashboard />
-          داشبورد
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={() => openPanel('transactions')}
-        >
-          <ArrowLeftRight />
-          تراکنش‌ها
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={() => openPanel('assets')}
-        >
-          <Coins />
-          دارایی‌ها
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={() => openPanel('menu')}
-        >
-          <Menu />
-          بیشتر
-        </Button>
-      </nav>
-
-      <TransactionPreview
-        key={formKey}
-        open={form}
-        onOpenChange={setForm}
-        initialType={formType}
-      />
-
-      <Dialog
-        open={panel !== null}
-        onOpenChange={(open) => {
-          if (!open) setPanel(null);
-        }}
-      >
-        <DialogContent
-          className={`wallet-dialog ${
-            panel === 'transactions' ||
-            (panel === 'accounts' && selectedAccount)
-              ? 'wide-dialog'
-              : ''
-          }`}
-          dir="rtl"
-        >
-          <div>
-            <span className="demo-badge">
-              {panel === 'accounts' ? 'اطلاعات حساب‌ها' : 'اطلاعات نمونه'}
-            </span>
-
-            <DialogTitle>
-              {panel ? panelTitles[panel] : ''}
-            </DialogTitle>
-
-            <DialogDescription className="dialog-subtitle">
-              {panel === 'accounts' && selectedAccount
-                ? selectedAccount.name
-                : panel === 'settings'
-                  ? 'ظاهر دلخواه برای کیف پول خانواده'
-                  : 'این اطلاعات برای بررسی طراحی هستند و سوابق واقعی خانواده نیستند.'}
-            </DialogDescription>
-          </div>
-
-          {panel === 'transactions' && (
-            <>
-              <div className="list-toolbar">
-                <label className="search-field">
-                  <Search size={15} />
-
-                  <input
-                    className="form-input"
-                    aria-label="جستجوی تراکنش‌ها"
-                    placeholder="شرح، دسته‌بندی، بانک یا ثبت‌کننده…"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
-
-                <select
-                  className="form-input max-w-36"
-                  aria-label="فیلتر نوع تراکنش"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="all">همه انواع</option>
-
-                  {(Object.keys(typeLabels) as TransactionType[]).map(
-                    (type) => (
-                      <option key={type} value={type}>
-                        {typeLabels[type]}
-                      </option>
-                    ),
-                  )}
-                </select>
-
-                <Button
-                  onClick={() => openForm()}
-                  size="icon"
-                  aria-label="تراکنش جدید"
-                >
-                  <Plus />
-                </Button>
-              </div>
-
-              {filtered.length ? (
-                <TransactionTable
-                  transactions={filtered}
-                  onOpen={openTransaction}
-                />
-              ) : (
-                <div className="empty-state">
-                  تراکنشی پیدا نشد.
-
-                  <Button
-                    variant="link"
-                    className="block mx-auto"
-                    onClick={() => {
-                      setSearch('');
-                      setFilter('all');
-                    }}
-                  >
-                    پاک کردن فیلترها
-                  </Button>
-                </div>
-              )}
-
-              <p className="text-[10px] text-muted-foreground">
-                {faNumber(filtered.length)} تراکنش نمونه · مبالغ به تومان
-              </p>
-            </>
-          )}
-
-          {panel === 'accounts' &&
-            (selectedAccount ? (
-              <>
-                <div className="summary-row">
-                  <span>موجودی اولیه</span>
-                  <strong>
-                    {toman(Number(selectedAccount.initialBalance))} تومان
-                  </strong>
-                </div>
-
-                <div className="summary-row">
-                  <span>نام بانک</span>
-                  <span>{selectedAccount.bankName || 'ثبت نشده'}</span>
-                </div>
-
-                <div className="summary-row">
-                  <span>نوع حساب</span>
-                  <span>
-                    {accountTypeLabels[selectedAccount.accountType]}
-                  </span>
-                </div>
-
-                <div className="form-notice">
-                  <ShieldCheck size={16} />
-                  <span>
-                    این حساب از دیتابیس خوانده شده است.
-                    تراکنش‌های واقعی هنوز به حساب متصل نشده‌اند.
-                  </span>
-                </div>
-
-                <div className="form-actions">
-                  <Button
-                    variant="outline"
-                    onClick={() => setAccountId(null)}
-                  >
-                    همه حساب‌ها
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                {renderAccountList()}
-
-                <div className="form-notice">
-                  <Users size={16} />
-                  <span>
-                    نام صاحب حساب فقط مشخصات حساب است؛
-                    تمامی موجودی‌ها متعلق به خانواده هستند.
-                  </span>
-                </div>
-              </>
-            ))}
-
-          {panel === 'assets' && (
-            <>
-              <AllocationChart />
-
-              {allocation.map((item) => (
-                <div className="summary-row" key={item.name}>
-                  <span>{item.name}</span>
-                  <span>
-                    {toman(item.value * 1_000_000)} تومان · {item.share}
-                  </span>
-                </div>
-              ))}
-
-              <div className="summary-row">
-                <span>سود تحقق‌یافته نمونه</span>
-                <span className="text-income">۲۸٬۰۰۰٬۰۰۰ تومان</span>
-              </div>
-
-              <div className="summary-row">
-                <span>سود تحقق‌نیافته نمونه</span>
-                <span className="text-income">۱۸۶٬۰۰۰٬۰۰۰ تومان</span>
-              </div>
-
-              <div className="form-notice">
-                <CalendarDays size={15} />
-                <span>
-                  ارزش‌گذاری نمونه در ۱۶ آذر ۱۴۰۵؛
-                  قیمت زنده یا منبع بازار متصل نیست.
-                </span>
-              </div>
-
-              <div className="form-actions">
-                <Button
-                  variant="outline"
-                  onClick={() => openForm('sale')}
-                >
-                  پیش‌نمایش فروش
-                </Button>
-
-                <Button onClick={() => openForm('purchase')}>
-                  <Plus />
-                  پیش‌نمایش خرید
-                </Button>
-              </div>
-            </>
-          )}
-
-          {panel === 'details' && selected && (
-            <>
-              <div className="preview-summary">
-                <Detail label="شرح" value={selected.description} />
-                <Detail label="نوع" value={typeLabels[selected.type]} />
-
-                <Detail
-                  label="مبلغ"
-                  value={`${toman(selected.amount)} تومان`}
-                />
-
-                <Detail
-                  label="تاریخ"
-                  value={jalaliDate(selected.date)}
-                />
-
-                <Detail
-                  label="حساب"
-                  value={
-                    demoAccounts.find(
-                      (account) => account.id === selected.account,
-                    )?.bank ?? ''
-                  }
-                />
-
-                <Detail label="دسته‌بندی" value={selected.category} />
-                <Detail label="ثبت‌کننده نمونه" value={selected.actor} />
-              </div>
-
-              <div className="form-notice">
-                <ShieldCheck size={16} />
-                <span>
-                  {financialEffect(selected.type).description}
-                </span>
-              </div>
-
-              <div className="detail-actions">
-                سابقه نمونه · هیچ تغییری در سوابق مالی واقعی انجام نمی‌شود.
-              </div>
-
-              <Button
-                variant="outline"
-                onClick={() => setPanel('transactions')}
-              >
-                بازگشت به تراکنش‌ها
-              </Button>
-            </>
-          )}
-
-          {panel === 'reminders' && (
-            <>
-              <div className="summary-row">
-                <span>قسط وام مسکن</span>
-                <span>۵٬۰۰۰٬۰۰۰ تومان</span>
-              </div>
-
-              <Detail
-                label="سررسید"
-                value="۲۰ آذر ۱۴۰۵ · ۴ روز دیگر"
-              />
-
-              <Detail
-                label="بدهی باقیمانده نمونه"
-                value="۱۲۰٬۰۰۰٬۰۰۰ تومان"
-              />
-
-              <Detail
-                label="مطالبات خانواده نمونه"
-                value="۱۲۰٬۰۰۰٬۰۰۰ تومان"
-              />
-
-              <div className="form-notice">
-                <Bell size={15} />
-                <span>
-                  این یادآوری نمونه است. هیچ پرداختی به صورت خودکار ثبت نمی‌شود.
-                </span>
-              </div>
-
-              <div className="form-actions">
-                <Button
-                  variant="outline"
-                  onClick={() => openForm('receivable')}
-                >
-                  پیش‌نمایش مطالبه
-                </Button>
-
-                <Button onClick={() => openForm('debt')}>
-                  پیش‌نمایش بدهی
-                </Button>
-              </div>
-            </>
-          )}
-
-          {panel === 'budgets' && (
-            <>
-              <Budget
-                name="خرید و مواد غذایی"
-                spent="۷٬۳۰۰٬۰۰۰"
-                total="۱۰٬۰۰۰٬۰۰۰"
-                percent="۷۳٪"
-                progress="progress-73"
-              />
-
-              <Budget
-                name="قبوض و خدمات"
-                spent="۲٬۶۱۰٬۰۰۰"
-                total="۳٬۰۰۰٬۰۰۰"
-                percent="۸۷٪"
-                progress="progress-87"
-              />
-
-              <div className="form-notice">
-                <Target size={16} />
-                <span>
-                  بودجه قبوض و خدمات به سقف تعیین‌شده نزدیک شده است.
-                </span>
-              </div>
-            </>
-          )}
-
-          {panel === 'goals' && (
-            <>
-              <div className="summary-row">
-                <span>هدف خانواده</span>
-                <strong>سفر خانوادگی</strong>
-              </div>
-
-              <Detail
-                label="مبلغ هدف"
-                value="۵۰٬۰۰۰٬۰۰۰ تومان"
-              />
-
-              <Detail
-                label="پس‌انداز نمونه"
-                value="۳۴٬۰۰۰٬۰۰۰ تومان"
-              />
-
-              <Detail
-                label="زمان هدف"
-                value="فروردین ۱۴۰۶"
-              />
-
-              <div className="planning-label">
-                <span>پیشرفت هدف</span>
-                <span className="text-primary">۶۸٪</span>
-              </div>
-
-              <div className="progress-track">
-                <div className="progress-fill progress-68" />
-              </div>
-            </>
-          )}
-
-          {panel === 'settings' && (
-            <>
-              <div className="text-xs font-medium">ظاهر</div>
-
-              <div className="segmented">
-                <Button
-                  variant="ghost"
-                  className="segment"
-                  aria-pressed={!dark}
-                  onClick={() => setDark(false)}
-                >
-                  <Sun size={14} />
-                  روشن
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  className="segment"
-                  aria-pressed={dark}
-                  onClick={() => setDark(true)}
-                >
-                  <Moon size={14} />
-                  تیره
-                </Button>
-              </div>
-
-              <Detail label="زبان" value="فارسی" />
-              <Detail label="واحد پول" value="تومان" />
-              <Detail label="تقویم" value="هجری شمسی" />
-
-              <div className="form-notice">
-                <ShieldCheck size={16} />
-                <span>
-                  نسخه نمایشی طراحی: ورود اعضا، ذخیره اطلاعات،
-                  قیمت‌های زنده و ورود هوشمند هنوز متصل نشده‌اند.
-                </span>
-              </div>
-            </>
-          )}
-
-          {panel === 'menu' && (
-            <nav>
-              {navGroups.map((group) => (
-                <div key={group.label}>
-                  <p className="sidebar-label">{group.label}</p>
-
-                  {group.items.map((item) => (
-                    <Button
-                      key={item.label}
-                      variant={
-                        item.active ? 'navigationActive' : 'navigation'
-                      }
-                      disabled={item.pending}
-                      title={
-                        item.pending
-                          ? 'پس از تأیید طراحی'
-                          : item.label
-                      }
-                      onClick={() =>
-                        item.panel
-                          ? openPanel(item.panel)
-                          : setPanel(null)
-                      }
-                    >
-                      <item.icon size={17} />
-                      <span>{item.label}</span>
-                    </Button>
-                  ))}
-                </div>
-              ))}
-            </nav>
-          )}
-        </DialogContent>
-      </Dialog>
+          <section className="allocation-section"><div className="section-heading"><h2>ترکیب دارایی‌ها</h2><span className="demo-badge">آماده ثبت دارایی</span></div><div className="empty-state"><Coins size={26} className="mx-auto mb-2"/><p>هنوز دارایی سرمایه‌گذاری در دفتر ثبت نشده است.</p><p className="mt-1 text-[10px]">با افزودن ماژول دارایی‌ها، طلا، صندوق و سهام به این بخش متصل می‌شوند.</p></div></section>
+        </div>
+
+        <div className="activity-band">
+          <section className="transactions-section"><div className="section-heading"><h2>تراکنش‌های اخیر</h2><Button variant="link" className="text-action" onClick={() => openPanel("transactions")}>همه تراکنش‌ها<ArrowLeft/></Button></div><TransactionTable transactions={snapshot.transactions.slice(0,5)} onOpen={() => openPanel("transactions")}/></section>
+          <section className="accounts-section"><div className="section-heading"><h2>حساب‌های بانکی</h2><Button variant="link" className="text-action" onClick={() => openPanel("accounts")}>همه حساب‌ها<ArrowLeft/></Button></div>{accounts.length ? accounts.slice(0,4).map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue">{(a.bankName || a.name).slice(0,2)}</span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div></div>) : <div className="empty-state">هنوز حسابی ثبت نشده است.<Button className="mt-3" onClick={() => openAccount()}><Plus size={14}/>افزودن حساب</Button></div>}</section>
+        </div>
+
+        <div className="planning-band"><section className="planning-section"><div className="section-heading"><h2><Target size={15}/>بودجه ماهانه</h2></div><div className="empty-state">هنوز بودجه‌ای تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><Flag size={15}/>هدف پس‌انداز</h2></div><div className="empty-state">هنوز هدف پس‌اندازی تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><CalendarDays size={15}/>پرداخت پیش رو</h2></div><div className="empty-state">یادآوری پرداختی ثبت نشده است.</div></section></div>
+        <footer className="wallet-footer"><span className="footer-security"><ShieldCheck size={12}/>اطلاعات مالی از پایگاه داده خوانده می‌شود.</span><span>دارایی‌ها و برنامه‌ریزی تا زمان فعال‌سازی ماژول مربوطه در محاسبات نیستند.</span></footer>
+      </main>
     </div>
-  );
+
+    <nav className="mobile-nav" aria-label="منوی موبایل"><Button variant="ghost" aria-current="page" onClick={() => setPanel(null)}><LayoutDashboard/>داشبورد</Button><Button variant="ghost" onClick={() => openPanel("transactions")}><ArrowLeftRight/>تراکنش‌ها</Button><Button variant="ghost" onClick={() => openPanel("accounts")}><Landmark/>حساب‌ها</Button><Button variant="ghost" onClick={() => openPanel("menu")}><Menu/>بیشتر</Button></nav>
+
+    <Dialog open={panel !== null} onOpenChange={open => {if(!open)setPanel(null);}}>
+      <DialogContent className={`wallet-dialog ${panel === "transactions" || panel === "accounts" ? "wide-dialog" : ""}`} dir="rtl">
+        <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
+        {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => openAccount(a)}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
+        {panel === "transactions" && <><div className="list-toolbar"><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option></select><Button size="icon" onClick={() => {setError("");setTransactionDialog(true);}} disabled={!accounts.length}><Plus/></Button></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
+        {panel && !["accounts","transactions"].includes(panel) && <div className="empty-state"><p>این بخش هنوز عملیاتی نشده و هیچ داده نمایشی در محاسبات مالی آن استفاده نمی‌شود.</p></div>}
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={accountDialog} onOpenChange={setAccountDialog}><DialogContent className="wallet-dialog" dir="rtl"><DialogTitle>{editingId ? "ویرایش حساب" : "افزودن حساب بانکی"}</DialogTitle><DialogDescription className="dialog-subtitle">حساب متعلق به خانواده است؛ نام ثبت‌کننده تراکنش‌ها جداگانه ذخیره می‌شود.</DialogDescription><form onSubmit={saveAccount} className="grid gap-3"><Field label="نام نمایشی حساب"><input className="form-input" required minLength={2} maxLength={150} value={accountDraft.name} onChange={e=>setAccountDraft({...accountDraft,name:e.target.value})} placeholder="مثلاً بانک سامان بهنام"/></Field><Field label="نام بانک"><input className="form-input" maxLength={100} value={accountDraft.bankName} onChange={e=>setAccountDraft({...accountDraft,bankName:e.target.value})} placeholder="مثلاً بانک سامان"/></Field><Field label="نوع حساب"><select className="form-input" value={accountDraft.accountType} onChange={e=>setAccountDraft({...accountDraft,accountType:e.target.value as AccountType})}><option value="bank">حساب بانکی</option><option value="cash">وجه نقد</option><option value="wallet">کیف پول</option><option value="other">سایر</option></select></Field>{!editingId && <Field label="موجودی اولیه (تومان)"><input className="form-input" required inputMode="numeric" value={accountDraft.initialBalance} onChange={e=>setAccountDraft({...accountDraft,initialBalance:e.target.value})}/></Field>}{error && <p className="form-error">{error}</p>}<div className="form-actions"><Button type="button" variant="outline" onClick={()=>setAccountDialog(false)}>انصراف</Button><Button type="submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره حساب"}</Button></div></form></DialogContent></Dialog>
+
+    <Dialog open={transactionDialog} onOpenChange={setTransactionDialog}><DialogContent className="wallet-dialog" dir="rtl"><DialogTitle>ثبت تراکنش جدید</DialogTitle><DialogDescription className="dialog-subtitle">انتقال بین حساب‌ها در درآمد و هزینه محاسبه نمی‌شود.</DialogDescription><form onSubmit={saveTransaction} className="grid gap-3"><Field label="نوع تراکنش"><select className="form-input" value={txDraft.type} onChange={e=>setTxDraft({...txDraft,type:e.target.value as TransactionType,fromAccountId:"",toAccountId:""})}><option value="expense">هزینه</option><option value="income">درآمد</option><option value="transfer">انتقال بین حساب‌ها</option></select></Field><Field label="مبلغ (تومان)"><input className="form-input" required inputMode="numeric" value={txDraft.amount} onChange={e=>setTxDraft({...txDraft,amount:e.target.value})} placeholder="مثلاً 760000"/></Field>{txDraft.type !== "income" && <Field label={txDraft.type === "transfer" ? "حساب مبدأ" : "پرداخت از حساب"}><select className="form-input" required value={txDraft.fromAccountId} onChange={e=>setTxDraft({...txDraft,fromAccountId:e.target.value})}><option value="">انتخاب حساب</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>}{txDraft.type !== "expense" && <Field label={txDraft.type === "transfer" ? "حساب مقصد" : "واریز به حساب"}><select className="form-input" required value={txDraft.toAccountId} onChange={e=>setTxDraft({...txDraft,toAccountId:e.target.value})}><option value="">انتخاب حساب</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>}{txDraft.type !== "transfer" && <Field label="دسته‌بندی"><input className="form-input" value={txDraft.category} onChange={e=>setTxDraft({...txDraft,category:e.target.value})} placeholder="مثلاً خرید و مواد غذایی"/></Field>}<Field label="شرح تراکنش"><input className="form-input" value={txDraft.description} onChange={e=>setTxDraft({...txDraft,description:e.target.value})} placeholder="شرح اختیاری"/></Field><Field label="ثبت‌کننده"><input className="form-input" required minLength={2} value={txDraft.performedBy} onChange={e=>setTxDraft({...txDraft,performedBy:e.target.value})} placeholder="مثلاً بهنام یا مهتیه"/></Field><Field label="تاریخ"><input className="form-input" required type="date" value={txDraft.transactionDate} onChange={e=>setTxDraft({...txDraft,transactionDate:e.target.value})}/></Field>{error && <p className="form-error">{error}</p>}<div className="form-actions"><Button type="button" variant="outline" onClick={()=>setTransactionDialog(false)}>انصراف</Button><Button type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت تراکنش"}</Button></div></form></DialogContent></Dialog>
+  </div>;
 }
 
-function IconButton({
-  label,
-  icon: Icon,
-  onClick,
-}: {
-  label: string;
-  icon: LucideIcon;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="icon-tooltip"
-      aria-label={label}
-      data-tooltip={label}
-      onClick={onClick}
-    >
-      <Icon strokeWidth={1.6} />
-    </Button>
-  );
+function IconButton({label,icon:Icon,onClick}:{label:string;icon:LucideIcon;onClick:()=>void}) {
+  return <Button variant="ghost" size="icon" className="icon-tooltip" aria-label={label} data-tooltip={label} onClick={onClick}><Icon strokeWidth={1.6}/></Button>;
 }
-
-function Metric({
-  label,
-  value,
-  icon: Icon,
-  featured,
-  change,
-  note,
-}: {
-  label: string;
-  value: string;
-  icon: LucideIcon;
-  featured?: boolean;
-  change?: string;
-  note: string;
-}) {
-  return (
-    <article className={`metric ${featured ? 'metric-featured' : ''}`}>
-      <div className="metric-top">
-        <span>{label}</span>
-        <span className="metric-icon">
-          <Icon size={17} strokeWidth={1.7} />
-        </span>
-      </div>
-
-      <div className="metric-value">
-        {value}
-        <span className="currency">تومان</span>
-      </div>
-
-      <div className="metric-bottom">
-        {change && (
-          <span className="change-positive">
-            <TrendingUp size={12} />
-            {change}
-          </span>
-        )}
-        <span>{note}</span>
-      </div>
-    </article>
-  );
+function Metric({label,value,icon:Icon,featured,note}:{label:string;value:string;icon:LucideIcon;featured?:boolean;note:string}) {
+  return <article className={`metric ${featured ? "metric-featured" : ""}`}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17} strokeWidth={1.7}/></span></div><div className="metric-value">{value}<span className="currency">تومان</span></div><div className="metric-bottom"><span>{note}</span></div></article>;
 }
-
-function TransactionTable({
-  transactions,
-  onOpen,
-}: {
-  transactions: PreviewTransaction[];
-  onOpen: (transaction: PreviewTransaction) => void;
-}) {
-  return (
-    <table className="transaction-table">
-      <thead>
-        <tr>
-          <th>شرح تراکنش</th>
-          <th>مبلغ (تومان)</th>
-          <th className="transaction-type-column">نوع</th>
-          <th className="transaction-account-column">حساب</th>
-          <th className="transaction-date-column">تاریخ</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {transactions.map((transaction) => {
-          const Icon = transactionIcons[transaction.type];
-          const account = demoAccounts.find(
-            (item) => item.id === transaction.account,
-          );
-
-          return (
-            <tr key={transaction.id}>
-              <td>
-                <Button
-                  variant="ghost"
-                  className="h-auto justify-start whitespace-normal p-0 text-right"
-                  onClick={() => onOpen(transaction)}
-                >
-                  <span className="transaction-description">
-                    <span
-                      className={`transaction-symbol ${tones[transaction.type]}`}
-                    >
-                      <Icon />
-                    </span>
-
-                    <span className="transaction-copy">
-                      {transaction.description}
-                      <small>
-                        {transaction.category} · {transaction.actor}
-                      </small>
-                    </span>
-                  </span>
-                </Button>
-              </td>
-
-              <td>
-                <span
-                  className={`amount-number ${
-                    transaction.type === 'income'
-                      ? 'text-income'
-                      : transaction.type === 'expense'
-                        ? 'text-expense'
-                        : ''
-                  }`}
-                >
-                  {transaction.type === 'income'
-                    ? '+'
-                    : transaction.type === 'expense'
-                      ? '−'
-                      : ''}
-                  {toman(transaction.amount)}
-                </span>
-              </td>
-
-              <td className="transaction-type-column">
-                <span
-                  className={`transaction-type ${tones[transaction.type]}`}
-                >
-                  {typeLabels[transaction.type]}
-                </span>
-              </td>
-
-              <td className="transaction-account-column">
-                <span className="text-[10px]">{account?.bank}</span>
-                <span className="block text-[9px] text-muted-foreground">
-                  {account?.holder}
-                </span>
-              </td>
-
-              <td className="transaction-date-column text-[10px] text-muted-foreground">
-                {jalaliDate(transaction.date).replace(' ۱۴۰۵', '')}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
+function TransactionTable({transactions,onOpen}:{transactions:WalletSnapshot["transactions"];onOpen:(id:string)=>void}) {
+  if (!transactions.length) return <div className="empty-state">هنوز تراکنشی ثبت نشده است. پس از ثبت اولین درآمد، هزینه یا انتقال، سوابق اینجا نمایش داده می‌شود.</div>;
+  return <div className="overflow-x-auto"><table className="transaction-table"><thead><tr><th>شرح تراکنش</th><th>مبلغ (تومان)</th><th>نوع</th><th>حساب</th><th>تاریخ</th></tr></thead><tbody>{transactions.map(t=><tr key={t.id}><td><button className="transaction-description text-right" onClick={()=>onOpen(t.id)}><span className={`transaction-symbol ${t.type === "income" ? "bg-income-soft text-income" : t.type === "expense" ? "bg-expense-soft text-expense" : "bg-secondary text-secondary-foreground"}`}>{t.type === "income" ? <ArrowDownLeft/> : t.type === "expense" ? <ShoppingBag/> : <ArrowLeftRight/>}</span><span className="transaction-copy">{t.description || "بدون شرح"}<small>{t.category || "بدون دسته‌بندی"} · {t.actor || "ثبت‌کننده نامشخص"}</small></span></button></td><td><span className={`amount-number ${t.type === "income" ? "text-income" : t.type === "expense" ? "text-expense" : ""}`}>{t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}{money(t.amount)}</span></td><td><span className="transaction-type">{transactionLabels[t.type as TransactionType] ?? t.type}</span></td><td>{t.type === "transfer" ? `${t.fromAccountName ?? "—"} ← ${t.toAccountName ?? "—"}` : t.type === "income" ? t.toAccountName ?? "—" : t.fromAccountName ?? "—"}</td><td className="text-[10px] text-muted-foreground">{jalaliDate(t.transactionDate)}</td></tr>)}</tbody></table></div>;
 }
-
-function Detail({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="summary-row">
-      <span>{label}</span>
-      <span>{value}</span>
-    </div>
-  );
-}
-
-function Budget({
-  name,
-  spent,
-  total,
-  percent,
-  progress,
-}: {
-  name: string;
-  spent: string;
-  total: string;
-  percent: string;
-  progress: string;
-}) {
-  return (
-    <div className="py-2">
-      <div className="planning-label">
-        <span>{name}</span>
-        <span>{percent}</span>
-      </div>
-
-      <div className="progress-track">
-        <div className={`progress-fill ${progress}`} />
-      </div>
-
-      <p className="planning-footnote">
-        {spent} از {total} تومان
-      </p>
-    </div>
-  );
-}
+function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>; }
