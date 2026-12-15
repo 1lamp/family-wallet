@@ -36,17 +36,21 @@ export async function getPlanningSnapshot() {
   const end = new Date(Date.UTC(year, monthNumber, 1)).toISOString().slice(0, 10);
   const [budgetRows, goalRows, recurringRows, spentRows] = await Promise.all([
     db.select({id:budgets.id,categoryId:budgets.categoryId,categoryName:categories.name,amount:budgets.amount,month:budgets.month})
-      .from(budgets).innerJoin(categories,eq(budgets.categoryId,categories.id)).where(eq(budgets.month,month)),
+      .from(budgets).innerJoin(categories,eq(budgets.categoryId,categories.id)).orderBy(asc(budgets.month),asc(categories.name)),
     db.select().from(savingsGoals).orderBy(asc(savingsGoals.createdAt)),
     db.select({id:recurringExpenses.id,title:recurringExpenses.title,amount:recurringExpenses.amount,frequency:recurringExpenses.frequency,nextDueDate:recurringExpenses.nextDueDate,isActive:recurringExpenses.isActive,accountId:recurringExpenses.accountId,accountName:accounts.name,categoryId:recurringExpenses.categoryId,categoryName:categories.name})
       .from(recurringExpenses).innerJoin(accounts,eq(recurringExpenses.accountId,accounts.id)).leftJoin(categories,eq(recurringExpenses.categoryId,categories.id)).where(eq(recurringExpenses.isActive,true)).orderBy(asc(recurringExpenses.nextDueDate)),
-    db.select({categoryId:transactions.categoryId,total:sql<string>`sum(${transactions.amount})`})
-      .from(transactions).where(and(eq(transactions.type,"expense"),gte(transactions.transactionDate,start),lt(transactions.transactionDate,end))).groupBy(transactions.categoryId),
+    db.select({categoryId:transactions.categoryId,transactionDate:transactions.transactionDate,total:transactions.amount})
+      .from(transactions).where(and(eq(transactions.type,"expense"),gte(transactions.transactionDate,"2000-01-01"),lt(transactions.transactionDate,end))),
   ]);
-  const spent = new Map(spentRows.map(row=>[row.categoryId ?? "",Number(row.total ?? 0)]));
+  const spent = new Map<string,number>();
+  for (const row of spentRows) {
+    const key=(row.categoryId ?? "")+":"+dateKey(row.transactionDate).slice(0,7);
+    spent.set(key,(spent.get(key) ?? 0)+Number(row.total ?? 0));
+  }
   return {
     month,
-    budgets: budgetRows.map(row=>({ ...row, amount:String(row.amount), spent:spent.get(row.categoryId) ?? 0, remaining:Number(row.amount)-(spent.get(row.categoryId) ?? 0) })),
+    budgets: budgetRows.map(row=>({ ...row, amount:String(row.amount), spent:spent.get(row.categoryId+":"+row.month) ?? 0, remaining:Number(row.amount)-(spent.get(row.categoryId+":"+row.month) ?? 0) })),
     goals: goalRows.map(row=>({ ...row, targetAmount:String(row.targetAmount), currentAmount:String(row.currentAmount), targetDate:dateKey(row.targetDate), progress:Math.min(100,Number(row.targetAmount)>0?Number(row.currentAmount)/Number(row.targetAmount)*100:0) })),
     recurring: recurringRows.map(row=>({ ...row, amount:String(row.amount), nextDueDate:dateKey(row.nextDueDate) })),
   };
