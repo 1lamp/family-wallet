@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, familyMembers, transactions } from "@/lib/db/schema";
+import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, transactions } from "@/lib/db/schema";
 
 const dateValue = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 

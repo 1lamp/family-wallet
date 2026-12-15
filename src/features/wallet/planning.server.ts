@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, budgets, categories, familyMembers, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
+import { accounts, budgets, categories, recurringExpenses, savingsGoals, transactions } from "@/lib/db/schema";
 
 type PlanningTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
