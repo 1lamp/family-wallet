@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 import { AssetsDebtsPanel } from "./assets-debts-panel";
+import { PlanningPanel } from "./planning-panel";
 import type { getAssetsDebtsSnapshot } from "./assets-debts.server";
 type PortfolioSnapshot = Awaited<ReturnType<typeof getAssetsDebtsSnapshot>>;
 import {
@@ -22,7 +23,7 @@ import {
   updateWalletAccountFn,
 } from "./ledger/ledger.functions";
 
-type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | null;
+type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | "recurring" | null;
 type AccountType = "bank" | "cash" | "wallet" | "other";
 type TransactionType = "income" | "expense" | "transfer";
 const accountTypeLabels: Record<AccountType, string> = { bank: "حساب بانکی", cash: "وجه نقد", wallet: "کیف پول", other: "سایر" };
@@ -38,7 +39,7 @@ const navGroups: { label: string; items: { label: string; icon: LucideIcon; pane
     { label: "بدهی‌ها و مطالبات", icon: CreditCard, panel: "reminders" },
     { label: "بودجه‌ها", icon: ChartNoAxesCombined, panel: "budgets" },
     { label: "اهداف مالی", icon: Flag, panel: "goals" },
-    { label: "تراکنش‌های دوره‌ای", icon: Repeat2, panel: "reminders" },
+    { label: "تراکنش‌های دوره‌ای", icon: Repeat2, panel: "recurring" },
   ]},
   { label: "مدیریت", items: [
     { label: "گزارش‌ها", icon: FileChartColumn, panel: "transactions" },
@@ -49,13 +50,13 @@ const panelTitles: Record<Exclude<Panel, null>, string> = {
   transactions: "تراکنش‌های خانواده", accounts: "حساب‌های بانکی",
   assets: "دارایی‌ها و سرمایه‌گذاری", reminders: "بدهی‌ها و پرداخت‌های پیش رو",
   settings: "تنظیمات نمایش", menu: "منوی کیف پول خانواده",
-  budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده",
+  budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده", recurring: "هزینه‌های تکرارشونده",
 };
 const money = (value: number | string) => toman(Number(value) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const toEnglishDigits = (value: string) => value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-export function WalletDashboard({ snapshot, portfolio }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot }) {
+type PlanningSnapshot = Awaited<ReturnType<typeof import("./planning.server").getPlanningSnapshot>>;\nexport function WalletDashboard({ snapshot, portfolio, planning }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot; planning: PlanningSnapshot }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -156,7 +157,7 @@ export function WalletDashboard({ snapshot, portfolio }: { snapshot: WalletSnaps
           <section className="accounts-section"><div className="section-heading"><h2>حساب‌های بانکی</h2><Button variant="link" className="text-action" onClick={() => openPanel("accounts")}>همه حساب‌ها<ArrowLeft/></Button></div>{accounts.length ? accounts.slice(0,4).map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue">{(a.bankName || a.name).slice(0,2)}</span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div></div>) : <div className="empty-state">هنوز حسابی ثبت نشده است.<Button className="mt-3" onClick={() => openAccount()}><Plus size={14}/>افزودن حساب</Button></div>}</section>
         </div>
 
-        <div className="planning-band"><section className="planning-section"><div className="section-heading"><h2><Target size={15}/>بودجه ماهانه</h2></div><div className="empty-state">هنوز بودجه‌ای تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><Flag size={15}/>هدف پس‌انداز</h2></div><div className="empty-state">هنوز هدف پس‌اندازی تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><CalendarDays size={15}/>پرداخت پیش رو</h2><Button variant="link" className="text-action" onClick={() => openPanel("reminders")}>مشاهده<ArrowLeft/></Button></div>{portfolio.debts.flatMap(debt => debt.installments.filter(item => item.status !== "paid").map(item => ({...item, debtTitle: debt.title, debtType: debt.type}))).sort((a,b) => a.dueDate.localeCompare(b.dueDate)).slice(0,2).map(item => <div key={item.id} className="account-record"><span className="bank-mark bank-blue"><CalendarDays size={14}/></span><div className="account-copy">{item.debtTitle}<small>{item.debtType === "payable" ? "قسط بدهی" : "وصول طلب"} · {jalaliDate(item.dueDate)}</small></div><div className="account-amount">{money(item.amount)}<small>تومان</small></div></div>)}{portfolio.debts.every(debt => debt.installments.every(item => item.status === "paid")) && <div className="empty-state">قسط سررسیدداری ثبت نشده است.</div>}</section></div>
+        <div className="planning-band"><section className="planning-section"><div className="section-heading"><h2><Target size={15}/>بودجه ماهانه</h2><Button variant="link" className="text-action" onClick={() => openPanel("budgets")}>مدیریت<ArrowLeft/></Button></div>{planning.budgets.length ? planning.budgets.slice(0,2).map(item=><div key={item.id} className="account-record"><span className="bank-mark bank-blue"><Target size={14}/></span><div className="account-copy">{item.categoryName}<small>{money(item.spent)} از {money(item.amount)} تومان</small></div><div className="account-amount">{faNumber(Math.round(item.amount>0?item.spent/Number(item.amount)*100:0))}٪</div></div>) : <div className="empty-state">هنوز بودجه‌ای برای این ماه تعریف نشده است.</div>}</section><section className="planning-section"><div className="section-heading"><h2><Flag size={15}/>هدف پس‌انداز</h2><Button variant="link" className="text-action" onClick={() => openPanel("goals")}>مدیریت<ArrowLeft/></Button></div>{planning.goals.length ? planning.goals.slice(0,2).map(item=><div key={item.id} className="account-record"><span className="bank-mark bank-blue"><Flag size={14}/></span><div className="account-copy">{item.title}<small>{money(item.currentAmount)} از {money(item.targetAmount)} تومان</small></div><div className="account-amount">{faNumber(Math.round(item.progress))}٪</div></div>) : <div className="empty-state">هنوز هدف پس‌اندازی تعریف نشده است.</div>}</section><section className="planning-section"><div className="section-heading"><h2><CalendarDays size={15}/>پرداخت پیش رو</h2><Button variant="link" className="text-action" onClick={() => openPanel("reminders")}>مشاهده<ArrowLeft/></Button></div>{portfolio.debts.flatMap(debt => debt.installments.filter(item => item.status !== "paid").map(item => ({...item, debtTitle: debt.title, debtType: debt.type}))).sort((a,b) => a.dueDate.localeCompare(b.dueDate)).slice(0,2).map(item => <div key={item.id} className="account-record"><span className="bank-mark bank-blue"><CalendarDays size={14}/></span><div className="account-copy">{item.debtTitle}<small>{item.debtType === "payable" ? "قسط بدهی" : "وصول طلب"} · {jalaliDate(item.dueDate)}</small></div><div className="account-amount">{money(item.amount)}<small>تومان</small></div></div>)}{portfolio.debts.every(debt => debt.installments.every(item => item.status === "paid")) && <div className="empty-state">قسط سررسیدداری ثبت نشده است.</div>}</section></div>
         <footer className="wallet-footer"><span className="footer-security"><ShieldCheck size={12}/>اطلاعات مالی از پایگاه داده خوانده می‌شود.</span><span>خرید و فروش دارایی و تسویه بدهی در موجودی حساب‌ها اعمال می‌شود، نه در درآمد و هزینه مصرفی.</span></footer>
       </main>
     </div>
@@ -164,11 +165,11 @@ export function WalletDashboard({ snapshot, portfolio }: { snapshot: WalletSnaps
     <nav className="mobile-nav" aria-label="منوی موبایل"><Button variant="ghost" aria-current="page" onClick={() => setPanel(null)}><LayoutDashboard/>داشبورد</Button><Button variant="ghost" onClick={() => openPanel("transactions")}><ArrowLeftRight/>تراکنش‌ها</Button><Button variant="ghost" onClick={() => openPanel("accounts")}><Landmark/>حساب‌ها</Button><Button variant="ghost" onClick={() => openPanel("menu")}><Menu/>بیشتر</Button></nav>
 
     <Dialog open={panel !== null} onOpenChange={open => {if(!open)setPanel(null);}}>
-      <DialogContent className={`wallet-dialog ${panel === "transactions" || panel === "accounts" ? "wide-dialog" : ""}`} dir="rtl">
+      <DialogContent className={`wallet-dialog ${panel === "transactions" || panel === "accounts" || panel === "budgets" || panel === "goals" || panel === "recurring" ? "wide-dialog" : ""}`} dir="rtl">
         <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
         {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => openAccount(a)}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
         {panel === "transactions" && <><div className="list-toolbar"><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option></select><Button size="icon" onClick={() => {setError("");setTransactionDialog(true);}} disabled={!accounts.length}><Plus/></Button></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
-        {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh}/>}{panel && ["budgets","goals","settings","menu"].includes(panel) && <div className="empty-state"><p>این بخش در مرحله بعدی توسعه فعال خواهد شد.</p></div>}
+        {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh}/>} {(panel === "budgets" || panel === "goals" || panel === "recurring") && <PlanningPanel planning={planning} accounts={accounts} onRefresh={refresh} section={panel === "budgets" ? "budgets" : panel === "goals" ? "goals" : "recurring"}/>} {panel && ["settings","menu"].includes(panel) && <div className="empty-state"><p>این بخش در مرحله بعدی توسعه فعال خواهد شد.</p></div>}
       </DialogContent>
     </Dialog>
 
