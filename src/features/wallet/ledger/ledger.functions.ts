@@ -57,7 +57,7 @@ export const updateWalletAccountFn = createServerFn({ method: "POST" })
     if (value.accountType === "bank" && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
     if (value.cardNumber.trim() && !isValidIranianCard(value.cardNumber)) context.addIssue({ code: "custom", path: ["cardNumber"], message: "شماره کارت معتبر نیست." });
     if (value.iban.trim() && !isValidIranianSheba(value.iban)) context.addIssue({ code: "custom", path: ["iban"], message: "شماره شبا معتبر نیست." });
-  })))
+  }))
   .handler(async ({ data }) => { await requireUser(); return updateWalletAccount(data.id, data); });
 
 export const archiveWalletAccountFn = createServerFn({ method: "POST" })
