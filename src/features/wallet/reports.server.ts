@@ -30,7 +30,7 @@ export async function getFinancialReports(input: ReportPeriod) {
     ? monthEnd(input.year+"-"+String(input.month).padStart(2,"0"))
     : input.year+"-12-31";
 
-  const [summaryRows, categoryRows, accountRows, portfolio] = await Promise.all([
+  const [summaryRows, categoryRows, accountRows, categoryOptions, portfolio] = await Promise.all([
     db.select({
       month: sql<string>`DATE_FORMAT(${transactions.transactionDate}, '%Y-%m')`,
       income: sql<string>`SUM(CASE WHEN ${transactions.type} = 'income' THEN ${transactions.amount} ELSE 0 END)`,
@@ -56,6 +56,7 @@ export async function getFinancialReports(input: ReportPeriod) {
     }).from(accounts)
       .leftJoin(transactions,and(or(eq(transactions.fromAccountId,accounts.id),eq(transactions.toAccountId,accounts.id)),gte(transactions.transactionDate,periodStart),lte(transactions.transactionDate,periodEnd)))
       .orderBy(asc(accounts.name)),
+    db.select({id:categories.id,name:categories.name}).from(categories).where(eq(categories.isActive,true)).orderBy(asc(categories.name)),
     getAssetsDebtsSnapshot(),
   ]);
 
@@ -87,6 +88,7 @@ export async function getFinancialReports(input: ReportPeriod) {
     totals:{income:round(income),expense:round(expense),net:round(income-expense),savingRate:income>0?round((income-expense)/income*100):0},
     trend,
     categories:categoryRows.map(row=>({categoryId:row.categoryId,categoryName:row.categoryName??"بدون دسته‌بندی",type:row.type,total:Number(row.total??0)})),
+    categoryOptions,
     accounts:accountActivity,
     investments:{assets:portfolio.assets.map(asset=>({id:asset.id,name:asset.name,type:asset.type,quantity:asset.quantity,unit:asset.unit,costBasis:asset.costBasis,currentValue:asset.currentValue,realized:asset.realized,unrealized:asset.unrealized,profit:asset.realized+asset.unrealized})),totals:{costBasis:portfolio.totals.assetCost,currentValue:portfolio.totals.assetValue,realized:portfolio.totals.realized,unrealized:portfolio.totals.unrealized,profit:portfolio.totals.realized+portfolio.totals.unrealized}},
     netWorth:await getNetWorthTrend(),
