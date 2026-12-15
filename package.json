@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "db:migrate": "drizzle-kit migrate",
     "db:backup": "node scripts/backup-db.mjs",
-    "db:restore": "node scripts/restore-db.mjs"
+    "db:restore": "node scripts/restore-db.mjs",
+    "db:create": "node scripts/create-database.mjs",
+    "db:setup": "npm run db:create && npm run db:migrate"
   },
   "overrides": {
     "shell-quote": ">=1.11.0",
