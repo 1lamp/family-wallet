@@ -100,9 +100,9 @@ async function getNetWorthTrend() {
   const months=Array.from({length:12},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-(11-i),1);return monthKey(d);});
   const end=monthEnd(months[months.length-1]);
   const [accountRows,ledgerRows,assetRows,operationRows,priceRows,debtRows,paymentRows]=await Promise.all([
-    db.select({id:accounts.id,initialBalance:accounts.initialBalance}).from(accounts),
+    db.select({id:accounts.id,initialBalance:accounts.initialBalance,createdAt:accounts.createdAt}).from(accounts),
     db.select({type:transactions.type,amount:transactions.amount,fromAccountId:transactions.fromAccountId,toAccountId:transactions.toAccountId,transactionDate:transactions.transactionDate}).from(transactions).where(lte(transactions.transactionDate,end)).orderBy(asc(transactions.transactionDate)),
-    db.select({id:assets.id}).from(assets),
+    db.select({id:assets.id,createdAt:assets.createdAt}).from(assets),
     db.select({assetId:assetTransactions.assetId,type:assetTransactions.type,quantity:assetTransactions.quantity,unitPrice:assetTransactions.unitPrice,fee:assetTransactions.fee,transactionDate:assetTransactions.transactionDate,createdAt:assetTransactions.createdAt}).from(assetTransactions).where(lte(assetTransactions.transactionDate,end)).orderBy(asc(assetTransactions.transactionDate),asc(assetTransactions.createdAt)),
     db.select({assetId:assetPrices.assetId,price:assetPrices.price,recordedAt:assetPrices.recordedAt}).from(assetPrices).orderBy(asc(assetPrices.recordedAt)),
     db.select({id:debts.id,type:debts.type,totalAmount:debts.totalAmount,startDate:debts.startDate,status:debts.status}).from(debts),
@@ -110,7 +110,7 @@ async function getNetWorthTrend() {
   ]);
   const result=months.map(month=>{
     const cutoff=monthEnd(month);
-    const balances=new Map(accountRows.map(a=>[a.id,Number(a.initialBalance)]));
+    const balances=new Map(accountRows.filter(a=>dateKey(a.createdAt)<=cutoff).map(a=>[a.id,Number(a.initialBalance)]));
     for(const row of ledgerRows){
       if(dateKey(row.transactionDate)>cutoff)continue;
       const amount=Number(row.amount);
@@ -123,6 +123,7 @@ async function getNetWorthTrend() {
     const cash=[...balances.values()].reduce((sum,value)=>sum+value,0);
     let assetValue=0;
     for(const asset of assetRows){
+      if(dateKey(asset.createdAt)>cutoff)continue;
       let quantity=0,basis=0;
       for(const op of operationRows){
         if(op.assetId!==asset.id||dateKey(op.transactionDate)>cutoff)continue;
