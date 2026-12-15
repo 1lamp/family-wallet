@@ -14,17 +14,9 @@
 
 ## نصب تازه دیتابیس
 
-نیازمندی‌ها: Node.js 22+، MySQL 8.4+ و دسترسی ساخت دیتابیس.
+نیازمندی‌ها: Node.js 22+، MySQL 8.4+ و کاربری که اجازه ساخت دیتابیس داشته باشد.
 
-1. یک دیتابیس خالی با charset مناسب بسازید:
-
-```sql
-CREATE DATABASE family_wallet
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-```
-
-2. فایل `.env` را تنظیم کنید. مقدارهای اتصال برنامه و Drizzle باید به **همان دیتابیس** اشاره کنند:
+1. فایل `.env` را بسازید و تنظیمات را وارد کنید. `DB_URL` باید دقیقاً به همان دیتابیسی اشاره کند که `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` مشخص کرده‌اند:
 
 ```dotenv
 DB_HOST=127.0.0.1
@@ -36,14 +28,22 @@ DB_URL=mysql://family_wallet:change-this@127.0.0.1:3306/family_wallet
 PRICE_SOURCE_ALLOWED_HOSTS=
 ```
 
-3. وابستگی‌ها را نصب و تمام Migrationها را اجرا کنید:
+2. وابستگی‌ها را نصب و دیتابیس را بسازید و همه Migrationها را اجرا کنید:
 
 ```sh
 npm install
-npm run db:migrate
+npm run db:setup
 ```
 
-4. برنامه را اجرا کنید و اولین مدیر خانواده را در مسیر `/setup` بسازید:
+این فرمان دیتابیس را با `utf8mb4` می‌سازد (اگر وجود نداشته باشد) و سپس تمام Migrationهای ثبت‌نشده را اجرا می‌کند. دیتابیس موجود را حذف یا خالی نمی‌کند. اگر کاربر MySQL اجازه `CREATE DATABASE` ندارد، دیتابیس را با phpMyAdmin یا دستور SQL زیر بسازید و سپس `npm run db:migrate` را اجرا کنید:
+
+```sql
+CREATE DATABASE family_wallet
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
+
+3. برنامه را اجرا کنید و اولین مدیر خانواده را در مسیر `/setup` بسازید:
 
 ```sh
 npm run dev
