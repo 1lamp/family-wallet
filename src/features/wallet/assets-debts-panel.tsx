@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, TrendingUp, TrendingDown, Coins, HandCoins } from "lucide-react";
+import { Plus, Coins, HandCoins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
@@ -38,7 +38,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh }: { portfolio
     finally { setBusy(false); }
   }
   const openOperation = (id: string, type: "buy"|"sell") => {
-    setAssetId(id); setOperation({...operation,type,quantity:"",unitPrice:"",fee:"0",accountId:accounts[0]?.id ?? "",transactionDate:today()}); setDialog("operation"); setError("");
+    setInstallmentId(""); setAssetId(id); setOperation({...operation,type,quantity:"",unitPrice:"",fee:"0",accountId:accounts[0]?.id ?? "",transactionDate:today()}); setDialog("operation"); setError("");
   };
 
   return <div className="grid gap-5">
@@ -56,7 +56,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh }: { portfolio
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><HandCoins size={16}/>بدهی‌ها و مطالبات</h3><Button size="sm" onClick={()=>{setError("");setDialog("debt");}}><Plus size={14}/>ثبت بدهی یا طلب</Button></div>
       <div className="grid grid-cols-2 gap-2 mb-3"><Summary label="بدهی باقی‌مانده" value={money(portfolio.totals.payable)}/><Summary label="مطالبات باقی‌مانده" value={money(portfolio.totals.receivable)}/></div>
       {portfolio.debts.length ? <div className="grid gap-3">{portfolio.debts.map(d=><article key={d.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><div><strong>{d.title}</strong><p className="text-xs text-muted-foreground mt-1">{d.type==="payable"?"بدهی ما":"طلب ما"}{d.personName? ` · ${d.personName}`:""} · سررسید {jalaliDate(d.dueDate)}</p></div><div className="text-left"><strong>{money(d.remainingAmount)} تومان</strong><p className="text-xs text-muted-foreground">از {money(d.totalAmount)} تومان</p></div></div>
-        <div className="mt-3 flex flex-wrap gap-2">{d.status==="active" && <Button size="sm" variant="outline" onClick={()=>{setDebtId(d.id);setInstallment({amount:"",dueDate:today(),description:""});setDialog("installment");}}>افزودن قسط</Button>}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{d.status==="active" && <Button size="sm" variant="outline" onClick={()=>{setDebtId(d.id);setInstallmentId("");setInstallment({amount:"",dueDate:today(),description:""});setDialog("installment");}}>افزودن قسط</Button>}</div>
         {d.installments.length>0 && <div className="mt-3 grid gap-2">{d.installments.map(i=><div key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"><span>{money(i.amount)} تومان · {jalaliDate(i.dueDate)} <small className="text-muted-foreground">{i.status==="paid"?"پرداخت‌شده":i.status==="overdue"?"معوق":"در انتظار"}</small></span>{i.status!=="paid" && <Button size="sm" disabled={!accounts.length} onClick={()=>{setInstallmentId(i.id);setPayment({accountId:accounts[0]?.id??"",performedBy:"",transactionDate:today()});setDialog("operation");}}>ثبت پرداخت</Button>}</div>)}</div>}
       </article>)}</div> : <Empty>هنوز بدهی یا طلبی ثبت نشده است.</Empty>}
     </section>
