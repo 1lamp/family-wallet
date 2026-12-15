@@ -16,10 +16,16 @@ const monthKey = (date = todayKey()) => date.slice(0, 7);
 const validMoney = (value: string) => Number.isFinite(Number(value)) && Number(value) > 0;
 const nextDate = (date: string, frequency: "monthly"|"weekly"|"yearly") => {
   const [y,m,d] = date.split("-").map(Number);
-  const next = new Date(Date.UTC(y, m-1, d));
-  if (frequency === "monthly") next.setUTCMonth(next.getUTCMonth()+1);
-  else if (frequency === "weekly") next.setUTCDate(next.getUTCDate()+7);
-  else next.setUTCFullYear(next.getUTCFullYear()+1);
+  let next: Date;
+  if (frequency === "monthly") {
+    const targetMonth = m;
+    const lastDay = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
+    next = new Date(Date.UTC(y, targetMonth, Math.min(d, lastDay)));
+  } else if (frequency === "weekly") next = new Date(Date.UTC(y, m-1, d+7));
+  else {
+    const lastDay = new Date(Date.UTC(y+1, m, 0)).getUTCDate();
+    next = new Date(Date.UTC(y+1, m-1, Math.min(d,lastDay)));
+  }
   return next.toISOString().slice(0,10);
 };
 
