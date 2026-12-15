@@ -11,6 +11,7 @@ export const iranianBanks: BankInfo[] = [
   { id: "maskan", name: "بانک مسکن", cardBins: ["628023"], ibanCode: "014" },
   { id: "refah", name: "بانک رفاه کارگران", cardBins: ["589463"], ibanCode: "013" },
   { id: "pasargad", name: "بانک پاسارگاد", cardBins: ["639347"], ibanCode: "057" },
+  { id: "wepod", name: "ویپاد (ترابانک پاسارگاد)", cardBins: ["502229"], ibanCode: "057" },
   { id: "saman", name: "بانک سامان", cardBins: ["621986"], ibanCode: "056" },
   { id: "blu", name: "بلوبانک", cardBins: ["62198618", "62198619"], ibanCode: "056" },
   { id: "parsian", name: "بانک پارسیان", cardBins: ["622106", "639194", "627884"], ibanCode: "054" },
