@@ -33,7 +33,7 @@ export function parsePositivePrice(value: unknown): number {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
   if (!/^(?:\d+)(?:\.\d{1,8})?$/.test(raw)) throw new Error("قیمت دریافتی باید عدد مثبت و بدون جداکننده باشد.");
   const price = Number(raw);
-  if (!Number.isFinite(price) || price <= 0 || price > 99999999999999999999) {
+  if (!Number.isFinite(price) || price <= 0 || price > Number.MAX_SAFE_INTEGER) {
     throw new Error("قیمت دریافتی خارج از محدوده معتبر است.");
   }
   return price;
