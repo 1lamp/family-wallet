@@ -16,6 +16,7 @@ import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 import { AssetsDebtsPanel } from "./assets-debts-panel";
 import { PlanningPanel } from "./planning-panel";
+import { ReportsPanel } from "./reports-panel";
 import type { getAssetsDebtsSnapshot } from "./assets-debts.server";
 type PortfolioSnapshot = Awaited<ReturnType<typeof getAssetsDebtsSnapshot>>;
 import {
@@ -23,7 +24,7 @@ import {
   updateWalletAccountFn,
 } from "./ledger/ledger.functions";
 
-type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | "recurring" | null;
+type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | "recurring" | "reports" | null;
 type AccountType = "bank" | "cash" | "wallet" | "other";
 type TransactionType = "income" | "expense" | "transfer";
 const accountTypeLabels: Record<AccountType, string> = { bank: "حساب بانکی", cash: "وجه نقد", wallet: "کیف پول", other: "سایر" };
@@ -42,7 +43,7 @@ const navGroups: { label: string; items: { label: string; icon: LucideIcon; pane
     { label: "تراکنش‌های دوره‌ای", icon: Repeat2, panel: "recurring" },
   ]},
   { label: "مدیریت", items: [
-    { label: "گزارش‌ها", icon: FileChartColumn, panel: "transactions" },
+    { label: "گزارش‌ها", icon: FileChartColumn, panel: "reports" },
     { label: "تنظیمات", icon: Settings2, panel: "settings" },
   ]},
 ];
@@ -50,7 +51,7 @@ const panelTitles: Record<Exclude<Panel, null>, string> = {
   transactions: "تراکنش‌های خانواده", accounts: "حساب‌های بانکی",
   assets: "دارایی‌ها و سرمایه‌گذاری", reminders: "بدهی‌ها و پرداخت‌های پیش رو",
   settings: "تنظیمات نمایش", menu: "منوی کیف پول خانواده",
-  budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده", recurring: "هزینه‌های تکرارشونده",
+  budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده", recurring: "هزینه‌های تکرارشونده", reports: "گزارش‌ها و تحلیل مالی",
 };
 const money = (value: number | string) => toman(Number(value) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -166,10 +167,10 @@ export function WalletDashboard({ snapshot, portfolio, planning }: { snapshot: W
     <nav className="mobile-nav" aria-label="منوی موبایل"><Button variant="ghost" aria-current="page" onClick={() => setPanel(null)}><LayoutDashboard/>داشبورد</Button><Button variant="ghost" onClick={() => openPanel("transactions")}><ArrowLeftRight/>تراکنش‌ها</Button><Button variant="ghost" onClick={() => openPanel("accounts")}><Landmark/>حساب‌ها</Button><Button variant="ghost" onClick={() => openPanel("menu")}><Menu/>بیشتر</Button></nav>
 
     <Dialog open={panel !== null} onOpenChange={open => {if(!open)setPanel(null);}}>
-      <DialogContent className={`wallet-dialog ${panel === "transactions" || panel === "accounts" || panel === "budgets" || panel === "goals" || panel === "recurring" ? "wide-dialog" : ""}`} dir="rtl">
-        <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : panel === "budgets" ? "بودجه‌های ماه جاری در برابر هزینه‌های واقعی ثبت‌شده." : panel === "goals" ? "پیشرفت اهداف پس‌انداز خانواده." : panel === "recurring" ? "پرداخت‌های برنامه‌ریزی‌شده؛ ثبت پرداخت، یک هزینه واقعی در دفتر مالی ایجاد می‌کند." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
+      <DialogContent className={`wallet-dialog ${panel === "transactions" || panel === "reports" || panel === "accounts" || panel === "budgets" || panel === "goals" || panel === "recurring" ? "wide-dialog" : ""}`} dir="rtl">
+        <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : panel === "reports" ? "گزارش بر اساس داده‌های واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : panel === "reports" ? "تحلیل درآمد، هزینه، گردش حساب، سرمایه‌گذاری، دارایی خالص و جستجوی پیشرفته." : panel === "budgets" ? "بودجه‌های ماه جاری در برابر هزینه‌های واقعی ثبت‌شده." : panel === "goals" ? "پیشرفت اهداف پس‌انداز خانواده." : panel === "recurring" ? "پرداخت‌های برنامه‌ریزی‌شده؛ ثبت پرداخت، یک هزینه واقعی در دفتر مالی ایجاد می‌کند." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
         {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => openAccount(a)}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
-        {panel === "transactions" && <><div className="list-toolbar"><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option></select><Button size="icon" onClick={() => {setError("");setTransactionDialog(true);}} disabled={!accounts.length}><Plus/></Button></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
+        {panel === "reports" && <ReportsPanel initial={reports} accounts={accounts}/>} {panel === "transactions" && <><div className="list-toolbar"><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option></select><Button size="icon" onClick={() => {setError("");setTransactionDialog(true);}} disabled={!accounts.length}><Plus/></Button></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
         {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh}/>} {(panel === "budgets" || panel === "goals" || panel === "recurring") && <PlanningPanel planning={planning} accounts={accounts} onRefresh={refresh} section={panel === "budgets" ? "budgets" : panel === "goals" ? "goals" : "recurring"}/>} {panel && ["settings","menu"].includes(panel) && <div className="empty-state"><p>این بخش در مرحله بعدی توسعه فعال خواهد شد.</p></div>}
       </DialogContent>
     </Dialog>
