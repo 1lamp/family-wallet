@@ -8,5 +8,5 @@ ALTER TABLE accounts
   ADD COLUMN account_number_last4 VARCHAR(4) NULL,
   ADD COLUMN payment_priority INT NOT NULL DEFAULT 1,
   ADD INDEX accounts_owner_priority_idx (owner_member_id, payment_priority),
-  ADD CONSTRAINT accounts_owner_member_fk FOREIGN KEY (owner_member_id) REFERENCES family_members(id) ON DELETE RESTRICT;
+  ADD CONSTRAINT accounts_owner_member_id_family_members_id_fk FOREIGN KEY (owner_member_id) REFERENCES family_members(id) ON DELETE RESTRICT;
 --> statement-breakpoint
