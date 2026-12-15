@@ -164,7 +164,7 @@ export async function searchAdvancedTransactions(filters:AdvancedTransactionFilt
   const term=filters.query?.trim();
   if(term){
     const pattern="%"+term+"%";
-    conditions.push(or(like(transactions.description,pattern),like(categories.name,pattern),like(familyMembers.name,pattern),like(fromAccount.name,pattern),like(toAccount.name,pattern))!);
+    conditions.push(or(like(transactions.description,pattern),like(categories.name,pattern),like(familyMembers.name,pattern),like(fromAccount.name,pattern),like(toAccount.name,pattern),like(assets.name,pattern))!);
   }
   const where=conditions.length?and(...conditions):undefined;
   const page=Math.max(1,Math.floor(filters.page??1));
@@ -174,12 +174,14 @@ export async function searchAdvancedTransactions(filters:AdvancedTransactionFilt
       id:transactions.id,type:transactions.type,amount:transactions.amount,description:transactions.description,
       transactionDate:transactions.transactionDate,fromAccountId:transactions.fromAccountId,toAccountId:transactions.toAccountId,
       fromAccountName:fromAccount.name,toAccountName:toAccount.name,categoryId:transactions.categoryId,
-      category:categories.name,actor:familyMembers.name,
+      category:categories.name,actor:familyMembers.name,assetName:assets.name,
     }).from(transactions)
       .leftJoin(fromAccount,eq(transactions.fromAccountId,fromAccount.id))
       .leftJoin(toAccount,eq(transactions.toAccountId,toAccount.id))
       .leftJoin(categories,eq(transactions.categoryId,categories.id))
       .leftJoin(familyMembers,eq(transactions.performedById,familyMembers.id))
+      .leftJoin(assetTransactions,eq(assetTransactions.ledgerTransactionId,transactions.id))
+      .leftJoin(assets,eq(assetTransactions.assetId,assets.id))
       .where(where).orderBy(desc(transactions.transactionDate),desc(transactions.createdAt))
       .limit(pageSize).offset((page-1)*pageSize),
     db.select({count:sql<number>`count(*)`}).from(transactions)
@@ -187,6 +189,8 @@ export async function searchAdvancedTransactions(filters:AdvancedTransactionFilt
       .leftJoin(toAccount,eq(transactions.toAccountId,toAccount.id))
       .leftJoin(categories,eq(transactions.categoryId,categories.id))
       .leftJoin(familyMembers,eq(transactions.performedById,familyMembers.id))
+      .leftJoin(assetTransactions,eq(assetTransactions.ledgerTransactionId,transactions.id))
+      .leftJoin(assets,eq(assetTransactions.assetId,assets.id))
       .where(where),
   ]);
   const total=Number(countRows[0]?.count??0);
