@@ -1,6 +1,7 @@
 import { and, desc, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { db } from "@/lib/db";
+import { encryptAccountIdentifier } from "@/features/wallet/accounts/secure-account-data.server";
 import {
   accounts,
   categories,
@@ -23,7 +24,7 @@ function dateKey(value: Date | string | null | undefined): string {
 
 export type WalletSnapshot = Awaited<ReturnType<typeof getWalletSnapshot>>;
 
-export async function getWalletSnapshot() {
+export async function getWalletSnapshot(currentMemberId?: string) {
   const fromAccount = alias(accounts, "from_account");
   const toAccount = alias(accounts, "to_account");
 
@@ -33,6 +34,11 @@ export async function getWalletSnapshot() {
         id: accounts.id,
         name: accounts.name,
         bankName: accounts.bankName,
+        ownerMemberId: accounts.ownerMemberId,
+        cardLast4: accounts.cardLast4,
+        ibanLast4: accounts.ibanLast4,
+        accountNumberLast4: accounts.accountNumberLast4,
+        paymentPriority: accounts.paymentPriority,
         accountType: accounts.accountType,
         initialBalance: accounts.initialBalance,
       })
@@ -69,6 +75,11 @@ export async function getWalletSnapshot() {
       .limit(100),
   ]);
 
+  accountRows.sort((a, b) => {
+    const aMine = a.ownerMemberId === currentMemberId ? 0 : 1;
+    const bMine = b.ownerMemberId === currentMemberId ? 0 : 1;
+    return aMine - bMine || a.paymentPriority - b.paymentPriority || a.name.localeCompare(b.name, "fa");
+  });
   const balances = new Map<string, number>(accountRows.map((account) => [account.id, Number(account.initialBalance)] as const));
   for (const row of ledgerRows) {
     const amount = Number(row.amount);
@@ -137,16 +148,31 @@ export async function getWalletSnapshot() {
 }
 
 export async function addWalletAccount(input: {
-  name: string;
   bankName: string;
   accountType: "bank" | "cash" | "wallet" | "other";
   initialBalance: string;
+  ownerMemberId: string | null;
+  cardNumber: string;
+  iban: string;
+  accountNumber: string;
+  paymentPriority: number;
 }) {
   const id = crypto.randomUUID();
+  const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
+  if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
+  if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
   await db.insert(accounts).values({
     id,
-    name: input.name.trim(),
+    name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
     bankName: input.bankName.trim() || null,
+    ownerMemberId: input.ownerMemberId,
+    cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber),
+    ibanEncrypted: encryptAccountIdentifier(input.iban),
+    accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber),
+    cardLast4: input.cardNumber.replace(/\\D/g, "").slice(-4) || null,
+    ibanLast4: input.iban.replace(/\\s/g, "").slice(-4) || null,
+    accountNumberLast4: input.accountNumber.replace(/\\D/g, "").slice(-4) || null,
+    paymentPriority: input.paymentPriority,
     accountType: input.accountType,
     initialBalance: input.initialBalance,
     isActive: true,
@@ -155,13 +181,24 @@ export async function addWalletAccount(input: {
 }
 
 export async function updateWalletAccount(id: string, input: {
-  name: string;
   bankName: string;
   accountType: "bank" | "cash" | "wallet" | "other";
+  ownerMemberId: string | null;
+  cardNumber: string;
+  iban: string;
+  accountNumber: string;
+  paymentPriority: number;
 }) {
+  const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
+  if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
   await db.update(accounts).set({
-    name: input.name.trim(),
+    name: [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ") || "حساب جدید",
     bankName: input.bankName.trim() || null,
+    ownerMemberId: input.ownerMemberId,
+    ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: input.cardNumber.replace(/\\D/g, "").slice(-4) } : {}),
+    ...(input.iban.trim() ? { ibanEncrypted: encryptAccountIdentifier(input.iban), ibanLast4: input.iban.replace(/\\s/g, "").slice(-4) } : {}),
+    ...(input.accountNumber.trim() ? { accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber), accountNumberLast4: input.accountNumber.replace(/\\D/g, "").slice(-4) } : {}),
+    paymentPriority: input.paymentPriority,
     accountType: input.accountType,
   }).where(and(eq(accounts.id, id), eq(accounts.isActive, true)));
   return { success: true };
