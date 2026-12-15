@@ -10,10 +10,14 @@ import {
 } from "./ledger.server";
 
 const accountSchema = z.object({
-  name: z.string().trim().min(2).max(150),
-  bankName: z.string().max(100).default(""),
+  bankName: z.string().trim().max(100).default(""),
   accountType: z.enum(["bank", "cash", "wallet", "other"]),
-  initialBalance: z.string().regex(/^\d{1,15}$/),
+  initialBalance: z.string().regex(/^\\d{1,15}$/),
+  ownerMemberId: z.string().uuid().nullable(),
+  cardNumber: z.string().max(32).default(""),
+  iban: z.string().max(40).default(""),
+  accountNumber: z.string().max(40).default(""),
+  paymentPriority: z.number().int().min(1).max(99).default(1),
 });
 
 const transactionSchema = z.object({
@@ -49,7 +53,7 @@ export const updateWalletAccountFn = createServerFn({ method: "POST" })
     iban: z.string().max(40).default(""),
     accountNumber: z.string().max(40).default(""),
     paymentPriority: z.number().int().min(1).max(99).default(1),
-  }))
+  })))
   .handler(async ({ data }) => { await requireUser(); return updateWalletAccount(data.id, data); });
 
 export const archiveWalletAccountFn = createServerFn({ method: "POST" })
