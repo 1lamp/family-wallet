@@ -1,7 +1,7 @@
 import { and, desc, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { db } from "@/lib/db";
-import { encryptAccountIdentifier } from "@/features/wallet/accounts/secure-account-data.server";
+import { decryptAccountIdentifier, encryptAccountIdentifier } from "@/features/wallet/accounts/secure-account-data.server";
 import {
   accounts,
   categories,
@@ -271,4 +271,18 @@ export async function addLedgerTransaction(input: {
     });
   });
   return { id };
+}
+
+export async function getWalletAccountIdentifiers(id: string) {
+  const [account] = await db.select({
+    cardNumberEncrypted: accounts.cardNumberEncrypted,
+    ibanEncrypted: accounts.ibanEncrypted,
+    accountNumberEncrypted: accounts.accountNumberEncrypted,
+  }).from(accounts).where(and(eq(accounts.id, id), eq(accounts.isActive, true))).limit(1);
+  if (!account) throw new Error("حساب پیدا نشد.");
+  return {
+    cardNumber: decryptAccountIdentifier(account.cardNumberEncrypted),
+    iban: decryptAccountIdentifier(account.ibanEncrypted),
+    accountNumber: decryptAccountIdentifier(account.accountNumberEncrypted),
+  };
 }
