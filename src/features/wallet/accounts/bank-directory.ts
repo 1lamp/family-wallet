@@ -1,6 +1,7 @@
 export type BankInfo = { id: string; name: string; cardBins: string[]; ibanCode: string };
 
 // Bundled local reference data; no runtime API or CDN dependency.
+// BIN and Sheba-code references cross-checked with https://github.com/mehrnet/IranianBanks (MIT).
 export const iranianBanks: BankInfo[] = [
   { id: "melli", name: "بانک ملی ایران", cardBins: ["603799", "170019"], ibanCode: "017" },
   { id: "sepah", name: "بانک سپه", cardBins: ["589210", "627381", "639599", "627760"], ibanCode: "015" },
