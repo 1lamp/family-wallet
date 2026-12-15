@@ -182,7 +182,7 @@ export const priceSources = mysqlTable("price_sources", {
   assetId: varchar("asset_id", { length: 36 })
     .references(() => assets.id, { onDelete: "restrict" }),
   name: varchar("name", { length: 150 }).notNull(),
-  url: varchar("url", { length: 500 }).notNull(),
+  url: varchar("url", { length: 500 }),
   jsonPath: varchar("json_path", { length: 255 }).notNull().default("price"),
   isActive: boolean("is_active").notNull().default(true),
   lastFetchedAt: timestamp("last_fetched_at"),

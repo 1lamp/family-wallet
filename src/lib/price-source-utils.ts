@@ -20,6 +20,7 @@ export function readJsonPath(payload: unknown, path: string): unknown {
   }
   let current: unknown = payload;
   for (const part of path.split(".")) {
+    if (part === "__proto__" || part === "prototype" || part === "constructor") throw new Error("مسیر JSON ناامن است.");
     if (current === null || typeof current !== "object" || !(part in current)) {
       throw new Error("فیلد قیمت در پاسخ منبع پیدا نشد.");
     }

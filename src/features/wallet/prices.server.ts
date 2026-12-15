@@ -73,6 +73,7 @@ export async function fetchPriceSource(sourceId: string) {
   const [source] = await db.select().from(priceSources).where(and(eq(priceSources.id, sourceId), eq(priceSources.isActive, true))).limit(1);
   if (!source) throw new Error("منبع قیمت فعال پیدا نشد.");
   try {
+    if (!source.url) throw new Error("آدرس منبع قیمت ثبت نشده است.");
     const url = validatePriceSourceUrl(source.url, allowedHosts());
     await assertPublicDestination(url.hostname);
     const response = await fetch(url, {
