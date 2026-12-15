@@ -53,7 +53,7 @@ export const updateWalletAccountFn = createServerFn({ method: "POST" })
     iban: z.string().max(40).default(""),
     accountNumber: z.string().max(40).default(""),
     paymentPriority: z.number().int().min(1).max(99).default(1),
-  })))
+  }))
   .handler(async ({ data }) => { await requireUser(); return updateWalletAccount(data.id, data); });
 
 export const archiveWalletAccountFn = createServerFn({ method: "POST" })
