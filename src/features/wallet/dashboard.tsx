@@ -56,7 +56,8 @@ const money = (value: number | string) => toman(Number(value) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const toEnglishDigits = (value: string) => value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-type PlanningSnapshot = Awaited<ReturnType<typeof import("./planning.server").getPlanningSnapshot>>;\nexport function WalletDashboard({ snapshot, portfolio, planning }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot; planning: PlanningSnapshot }) {
+type PlanningSnapshot = Awaited<ReturnType<typeof import("./planning.server").getPlanningSnapshot>>;
+export function WalletDashboard({ snapshot, portfolio, planning }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot; planning: PlanningSnapshot }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
