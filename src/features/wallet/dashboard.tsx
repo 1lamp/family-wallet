@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
+import { AssetsDebtsPanel } from "./assets-debts-panel";
+import type { getAssetsDebtsSnapshot } from "./assets-debts.server";
+type PortfolioSnapshot = Awaited<ReturnType<typeof getAssetsDebtsSnapshot>>;
 import {
   archiveWalletAccountFn, createLedgerTransactionFn, createWalletAccountFn,
   updateWalletAccountFn,
@@ -52,7 +55,7 @@ const money = (value: number | string) => toman(Number(value) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const toEnglishDigits = (value: string) => value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-export function WalletDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
+export function WalletDashboard({ snapshot, portfolio }: { snapshot: WalletSnapshot; portfolio: PortfolioSnapshot }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -154,7 +157,7 @@ export function WalletDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
         </div>
 
         <div className="planning-band"><section className="planning-section"><div className="section-heading"><h2><Target size={15}/>بودجه ماهانه</h2></div><div className="empty-state">هنوز بودجه‌ای تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><Flag size={15}/>هدف پس‌انداز</h2></div><div className="empty-state">هنوز هدف پس‌اندازی تعریف نشده است.</div></section><section className="planning-section"><div className="section-heading"><h2><CalendarDays size={15}/>پرداخت پیش رو</h2></div><div className="empty-state">یادآوری پرداختی ثبت نشده است.</div></section></div>
-        <footer className="wallet-footer"><span className="footer-security"><ShieldCheck size={12}/>اطلاعات مالی از پایگاه داده خوانده می‌شود.</span><span>دارایی‌ها و برنامه‌ریزی تا زمان فعال‌سازی ماژول مربوطه در محاسبات نیستند.</span></footer>
+        <footer className="wallet-footer"><span className="footer-security"><ShieldCheck size={12}/>اطلاعات مالی از پایگاه داده خوانده می‌شود.</span><span>خرید و فروش دارایی و تسویه بدهی در موجودی حساب‌ها اعمال می‌شود، نه در درآمد و هزینه مصرفی.</span></footer>
       </main>
     </div>
 
@@ -165,7 +168,7 @@ export function WalletDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
         <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
         {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => openAccount(a)}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
         {panel === "transactions" && <><div className="list-toolbar"><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option></select><Button size="icon" onClick={() => {setError("");setTransactionDialog(true);}} disabled={!accounts.length}><Plus/></Button></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
-        {panel && !["accounts","transactions"].includes(panel) && <div className="empty-state"><p>این بخش هنوز عملیاتی نشده و هیچ داده نمایشی در محاسبات مالی آن استفاده نمی‌شود.</p></div>}
+        {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh}/>}{panel && ["budgets","goals","settings","menu"].includes(panel) && <div className="empty-state"><p>این بخش در مرحله بعدی توسعه فعال خواهد شد.</p></div>}
       </DialogContent>
     </Dialog>
 
