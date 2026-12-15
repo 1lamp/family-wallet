@@ -127,6 +127,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
 
   const mappedAccounts = accountRows.map((account) => ({
     ...account,
+    ownerName: memberRows.find((member) => member.id === account.ownerMemberId)?.name ?? null,
     initialBalance: String(account.initialBalance),
     balance: balances.get(account.id) ?? 0,
   }));
