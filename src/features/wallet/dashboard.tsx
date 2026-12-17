@@ -48,7 +48,6 @@ const navGroups: { label: string; items: { label: string; icon: LucideIcon; pane
   ]},
   { label: "مدیریت", items: [
     { label: "گزارش‌ها", icon: FileChartColumn, panel: "reports" },
-    { label: "تنظیمات", icon: Settings2, panel: "settings" },
   ]},
 ];
 const panelTitles: Record<Exclude<Panel, null>, string> = {
@@ -131,12 +130,11 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
       <div className="wallet-brand"><div className="brand-mark"><Wallet size={24} strokeWidth={1.6}/></div><div className="brand-copy"><div className="brand-name">کیف پول خانواده</div><div className="brand-caption">Family Wallet</div></div></div>
       <Button variant="ghost" size="icon" className="collapse-control" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronLeft/> : <ChevronRight/>}</Button>
       <nav>{navGroups.map(group => <div key={group.label}><div className="sidebar-label">{group.label}</div>{group.items.map(item => <Button key={item.label} variant={item.active ? "navigationActive" : "navigation"} className="wallet-navigation" onClick={() => openPanel(item.panel ?? null)} aria-current={item.active ? "page" : undefined}><item.icon strokeWidth={1.7}/><span className="nav-copy">{item.label}</span>{item.active && <span className="nav-active-dot"/>}</Button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="family-chip"><div className="family-avatar"><Users size={17}/></div><div className="family-copy"><p className="text-xs font-medium">خانواده ما</p><p className="mt-1 text-[10px] text-muted-foreground">یک خانواده، یک کیف پول</p></div></div></div>
     </aside>
 
     <div className="wallet-main">
       <header className="wallet-topbar"><div className="breadcrumb"><span className="text-muted-foreground">کیف پول خانواده</span><ChevronLeft size={13} className="text-muted-foreground"/><span className="font-medium">داشبورد</span></div>
-        <div className="topbar-actions"><span className="demo-badge">دفتر مالی واقعی</span><IconButton label="جستجوی تراکنش" icon={Search} onClick={() => openPanel("transactions")}/><IconButton label={dark ? "پوسته روشن" : "پوسته تیره"} icon={dark ? Sun : Moon} onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); }}/><IconButton label="یادآوری‌ها" icon={Bell} onClick={() => openPanel("reminders")}/><span className="topbar-divider"/><div className="topbar-member text-xs">{user.name}<span className="mt-1 block text-[9px] text-muted-foreground">{user.role==="admin"?"مدیر خانواده":"عضو خانواده"}</span></div><IconButton label="خروج از حساب" icon={ShieldCheck} onClick={async()=>{await logoutFn();window.location.assign("/login");}}/><div className="family-avatar"><Users size={16}/></div></div>
+        <div className="topbar-actions"><span className="demo-badge">دفتر مالی واقعی</span><IconButton label="جستجوی تراکنش" icon={Search} onClick={() => openPanel("transactions")}/><IconButton label={dark ? "پوسته روشن" : "پوسته تیره"} icon={dark ? Sun : Moon} onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); }}/><IconButton label="یادآوری‌ها" icon={Bell} onClick={() => openPanel("reminders")}/><IconButton label="تنظیمات" icon={Settings2} onClick={() => openPanel("settings")}/><span className="topbar-divider"/><div className="topbar-member text-xs">{user.name}<span className="mt-1 block text-[9px] text-muted-foreground">{user.role==="admin"?"مدیر خانواده":"عضو خانواده"}</span></div><IconButton label="خروج از حساب" icon={ShieldCheck} onClick={async()=>{await logoutFn();window.location.assign("/login");}}/><div className="family-avatar"><Users size={16}/></div></div>
       </header>
 
       <main className="wallet-content">
