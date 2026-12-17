@@ -29,6 +29,13 @@
       "when": 1797340000000,
       "tag": "0003_family_auth_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1797343600000,
+      "tag": "0004_bank_account_directory",
+      "breakpoints": true
     }
   ]
 }
