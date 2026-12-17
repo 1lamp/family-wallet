@@ -427,3 +427,31 @@ textarea.form-input { min-height: 85px; padding: 11px; resize: vertical; }
 /* Responsive ledger tables: wrap cell content instead of creating horizontal page scroll. */
 .transaction-table { width: 100%; table-layout: fixed; }
 .transaction-table th, .transaction-table td { overflow-wrap: anywhere; word-break: normal; }
+
+
+/* Sidebar usability: keep navigation scrollable and remove redundant group headings. */
+.wallet-sidebar { overflow: hidden; }
+.wallet-sidebar > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.wallet-sidebar > nav::-webkit-scrollbar { width: 5px; }
+.wallet-sidebar > nav::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+.wallet-sidebar .sidebar-label { display: none; }
+.mobile-menu-dialog { max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain; }
+.mobile-menu-list { display: grid; gap: 7px; }
+.mobile-menu-list .wallet-navigation {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 13px;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.mobile-menu-list .wallet-navigation span { display: inline; }
