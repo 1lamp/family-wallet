@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Coins, HandCoins } from "lucide-react";
+import { Plus, Coins, HandCoins, Gem, Landmark, Banknote, ChartNoAxesCombined } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
@@ -52,6 +52,29 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
     
     {section === "assets" && <section>
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><Coins size={16}/>دارایی‌ها و سرمایه‌گذاری‌ها</h3><Button size="sm" onClick={()=>{setError("");setDialog("asset");}}><Plus size={14}/>دارایی جدید</Button></div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 mb-4">
+        {([
+          { type: "gold", label: "طلا", Icon: Gem, color: "text-amber-600", background: "bg-amber-500/10" },
+          { type: "currency", label: "ارز", Icon: Banknote, color: "text-emerald-600", background: "bg-emerald-500/10" },
+          { type: "fund", label: "صندوق‌ها", Icon: Landmark, color: "text-blue-600", background: "bg-blue-500/10" },
+          { type: "stock", label: "سهام", Icon: ChartNoAxesCombined, color: "text-violet-600", background: "bg-violet-500/10" },
+        ] as const).map(group => {
+          const items = portfolio.assets.filter(a => a.type === group.type);
+          const value = items.reduce((sum, a) => sum + a.currentValue, 0);
+          const profit = items.reduce((sum, a) => sum + a.unrealized + a.realized, 0);
+          return <article key={group.type} className="metric rounded-xl border p-3 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${group.background} ${group.color}`}><group.Icon size={18}/></span>
+              <span className="text-sm font-semibold">{group.label}</span>
+            </div>
+            <p className="mt-3 truncate text-base font-bold tabular-nums">{money(value)} <span className="text-[10px] font-normal text-muted-foreground">تومان</span></p>
+            <p className={`mt-1 text-xs font-medium tabular-nums ${profit >= 0 ? "text-income" : "text-expense"}`}>
+              {profit >= 0 ? "سود" : "زیان"}: {money(Math.abs(profit))} تومان
+            </p>
+            {items.length === 0 && <p className="mt-1 text-[10px] text-muted-foreground">بدون دارایی ثبت‌شده</p>}
+          </article>;
+        })}
+      </div>
       {portfolio.assets.length ? <div className="w-full min-w-0 overflow-hidden"><table className="transaction-table"><thead><tr><th>دارایی</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت مبنا</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{portfolio.assets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.symbol ? ` · ${a.symbol}` : ""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td>{a.hasMarketPrice ? money(a.latestPrice ?? 0) : <span className="text-muted-foreground">بهای خرید</span>}</td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button><Button size="sm" variant="ghost" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}>قیمت روز</Button></div></td></tr>)}</tbody></table></div> : <Empty>هنوز دارایی ثبت نشده است. ابتدا یک دارایی بسازید و سپس خرید آن را ثبت کنید.</Empty>}
     </section>}
     {section === "debts" && <section>
