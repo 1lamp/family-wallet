@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
+import { PersianDatePicker } from "@/components/ui/persian-date-picker";
+
 import {
   archiveWalletAccountFn,
   createLedgerTransactionFn,
@@ -245,7 +247,25 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
             {transactionDraft.type !== "transfer" ? <Field label="دسته‌بندی (اختیاری)"><input value={transactionDraft.category} onChange={(e) => setTransactionDraft({ ...transactionDraft, category: e.target.value })} placeholder={transactionDraft.type === "expense" ? "مثلاً خرید و مواد غذایی" : "مثلاً حقوق"} className="field" /></Field> : null}
             <Field label="شرح تراکنش"><input value={transactionDraft.description} onChange={(e) => setTransactionDraft({ ...transactionDraft, description: e.target.value })} placeholder="مثلاً خرید هفتگی خانه" className="field" /></Field>
             <Field label="ثبت‌کننده"><input required minLength={2} value={transactionDraft.performedBy} onChange={(e) => setTransactionDraft({ ...transactionDraft, performedBy: e.target.value })} placeholder="مثلاً بهنام یا مهتیه" className="field" /></Field>
-            <Field label="تاریخ"><input required type="date" value={transactionDraft.transactionDate} onChange={(e) => setTransactionDraft({ ...transactionDraft, transactionDate: e.target.value })} className="field" /></Field>
+            <Field label="تاریخ"><PersianDatePicker value={transactionDraft.transactionDate} onChange={value => setTransactionDraft({ ...transactionDraft, transactionDate: value })} required /></Field>
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            <Button type="submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت نهایی تراکنش"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <style>{`.field{height:42px;width:100%;border:1px solid var(--border);border-radius:9px;background:var(--background);padding:0 12px;font:inherit;font-size:14px;outline:none}.field:focus{box-shadow:0 0 0 2px var(--ring)}`}</style>
+    </main>
+  );
+}
+
+function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return <article className="rounded-2xl border bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-sm text-muted-foreground">{icon}<span>{label}</span></div><p className="mt-3 text-xl font-bold tabular-nums md:text-2xl">{value}</p></article>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+}
+</Field>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <Button type="submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت نهایی تراکنش"}</Button>
           </form>
