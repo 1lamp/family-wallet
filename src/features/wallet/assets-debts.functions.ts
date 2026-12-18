@@ -7,7 +7,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const getAssetsDebtsSnapshotFn = createServerFn({ method: "GET" }).handler(async () => { await requireUser(); return getAssetsDebtsSnapshot(); });
 export const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   name: z.string().trim().min(2).max(150), symbol: z.string().max(50).default(""),
-  type: z.enum(["gold","fund","stock","currency","other"]), unit: z.string().trim().min(1).max(30), purity: z.string().default(""),
+  type: z.enum(["gold","coin","crypto","fund","stock","currency","other"]), unit: z.string().trim().min(1).max(30), purity: z.string().default(""),
+  coinKind: z.enum(["full","half","quarter","gram"]).or(z.literal("")).default(""),
+  fundMarket: z.enum(["listed","unlisted"]).or(z.literal("")).default(""),
+  priceBasis: z.enum(["nav_issue","nav_redeem","nav_statistical"]).or(z.literal("")).default("nav_redeem"),
 })).handler(async ({data}) => { await requireUser(); return createAsset(data); });
 export const recordAssetOperationFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   assetId: z.string().uuid(), type: z.enum(["buy","sell"]), quantity: z.string().regex(/^\d+(\.\d{1,8})?$/),

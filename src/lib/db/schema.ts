@@ -39,12 +39,7 @@ export const accounts = mysqlTable("accounts", {
   ibanLast4: varchar("iban_last4", { length: 4 }),
   accountNumberLast4: varchar("account_number_last4", { length: 4 }),
   paymentPriority: int("payment_priority").notNull().default(1),
-  accountType: mysqlEnum("account_type", [
-    "bank",
-    "cash",
-    "wallet",
-    "other",
-  ]).notNull(),
+  accountType: mysqlEnum("account_type", ["bank", "wallet"]).notNull(),
   initialBalance: decimal("initial_balance", {
     precision: 20,
     scale: 2,
@@ -136,13 +131,10 @@ export const assets = mysqlTable("assets", {
 
   symbol: varchar("symbol", { length: 50 }),
 
-  type: mysqlEnum("type", [
-    "gold",
-    "fund",
-    "stock",
-    "currency",
-    "other",
-  ]).notNull(),
+  type: mysqlEnum("type", ["gold", "coin", "crypto", "fund", "stock", "currency", "other"]).notNull(),
+  coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram"]),
+  fundMarket: mysqlEnum("fund_market", ["listed", "unlisted"]),
+  priceBasis: mysqlEnum("price_basis", ["nav_issue", "nav_redeem", "nav_statistical"]),
 
   unit: varchar("unit", { length: 30 }).notNull(),
 
@@ -216,6 +208,8 @@ export const priceSources = mysqlTable("price_sources", {
   name: varchar("name", { length: 150 }).notNull(),
   url: varchar("url", { length: 500 }),
   jsonPath: varchar("json_path", { length: 255 }).notNull().default("price"),
+  provider: mysqlEnum("provider", ["custom", "tabloo", "tsetmc"]).notNull().default("custom"),
+  externalSymbol: varchar("external_symbol", { length: 100 }),
   isActive: boolean("is_active").notNull().default(true),
   lastFetchedAt: timestamp("last_fetched_at"),
   lastError: text("last_error"),

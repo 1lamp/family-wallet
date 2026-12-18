@@ -42,7 +42,7 @@ async function assertPublicDestination(hostname: string): Promise<void> {
 export async function listPriceSources() {
   const rows = await db.select({
     id: priceSources.id, assetId: priceSources.assetId, assetName: assets.name,
-    name: priceSources.name, url: priceSources.url, jsonPath: priceSources.jsonPath,
+    name: priceSources.name, url: priceSources.url, jsonPath: priceSources.jsonPath, provider: priceSources.provider, externalSymbol: priceSources.externalSymbol,
     isActive: priceSources.isActive, lastFetchedAt: priceSources.lastFetchedAt,
     lastError: priceSources.lastError,
   }).from(priceSources).innerJoin(assets, eq(priceSources.assetId, assets.id))
@@ -50,8 +50,8 @@ export async function listPriceSources() {
   return rows.map((row) => ({ ...row, lastFetchedAt: row.lastFetchedAt?.toISOString() ?? null }));
 }
 
-export async function createPriceSource(input: { assetId: string; name: string; url: string; jsonPath: string }) {
-  const url = validatePriceSourceUrl(input.url, allowedHosts());
+export async function createPriceSource(input: { assetId: string; name: string; url: string; jsonPath: string; provider: "custom"|"tabloo"|"tsetmc"; externalSymbol: string }) {
+  const url = input.provider === "custom" ? validatePriceSourceUrl(input.url, allowedHosts()) : null;
   const [asset] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.isActive, true))).limit(1);
   if (!asset) throw new Error("دارایی فعال انتخاب‌شده پیدا نشد.");
   if (!/^[A-Za-z_$][\w$]*(?:\.(?:[A-Za-z_$][\w$]*|\d+))*$/.test(input.jsonPath)) {
@@ -60,7 +60,7 @@ export async function createPriceSource(input: { assetId: string; name: string; 
   const sourceId = id();
   await db.insert(priceSources).values({
     id: sourceId, assetId: input.assetId, name: input.name.trim(),
-    url: url.toString(), jsonPath: input.jsonPath.trim(), isActive: true,
+    url: url?.toString() ?? null, jsonPath: input.jsonPath.trim() || "price", provider: input.provider, externalSymbol: input.externalSymbol.trim(), isActive: true,
   });
   return { id: sourceId };
 }
@@ -76,6 +76,39 @@ export async function fetchPriceSource(sourceId: string) {
   const assetId = source.assetId;
   if (!assetId) throw new Error("این منبع قیمت به دارایی مشخصی متصل نیست.");
   try {
+    let payload: unknown;
+    if (source.provider === "tabloo") {
+      const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(`دریافت Tabloo ناموفق بود: HTTP ${response.status}`);
+      payload = await response.json();
+      const data = (payload as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> }).data ?? [];
+      const quote = data.find((item) => item.symbol === source.externalSymbol);
+      if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Tabloo پیدا نشد.");
+      let price = Number(quote.price);
+      if (quote.currency === "USD") {
+        const dollar = data.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
+        if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت رمزارز در Tabloo موجود نیست.");
+        price *= Number(dollar.price);
+      } else if (quote.currency === "IRR") price /= 10;
+      await db.transaction(async (tx) => {
+        await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
+        await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));
+      });
+      return { success: true, price, recordedAt: new Date().toISOString() };
+    }
+    if (source.provider === "tsetmc") {
+      if (!source.externalSymbol) throw new Error("کد InsCode نماد TSETMC وارد نشده است.");
+      const response = await fetch(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${encodeURIComponent(source.externalSymbol)}`, { cache: "no-store", signal: AbortSignal.timeout(8000), headers: { accept: "application/json" } });
+      if (!response.ok) throw new Error(`دریافت TSETMC ناموفق بود: HTTP ${response.status}`);
+      const quote = await response.json() as { closingPriceInfo?: { pClosing?: number } };
+      const rialPrice = parsePositivePrice(quote.closingPriceInfo?.pClosing);
+      const price = rialPrice / 10;
+      await db.transaction(async (tx) => {
+        await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
+        await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));
+      });
+      return { success: true, price, recordedAt: new Date().toISOString() };
+    }
     if (!source.url) throw new Error("آدرس منبع قیمت ثبت نشده است.");
     const url = validatePriceSourceUrl(source.url, allowedHosts());
     await assertPublicDestination(url.hostname);
@@ -89,7 +122,7 @@ export async function fetchPriceSource(sourceId: string) {
     if (contentLength > 1_000_000) throw new Error("حجم پاسخ منبع بیش از ۱ مگابایت است.");
     const body = await response.text();
     if (body.length > 1_000_000) throw new Error("حجم پاسخ منبع بیش از ۱ مگابایت است.");
-    const payload: unknown = JSON.parse(body);
+    payload = JSON.parse(body);
     const price = parsePositivePrice(readJsonPath(payload, source.jsonPath));
     await db.transaction(async (tx) => {
       await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
