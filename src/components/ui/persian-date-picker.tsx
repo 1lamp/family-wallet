@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { faNumber, jalaliDate } from "@/lib/persian";
+import { faNumber, jalaliDate, normalizeDigits } from "@/lib/persian";
 
 type PersianDatePickerProps = {
   value: string;
@@ -32,9 +32,9 @@ const weekdays = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه",
 function parts(date: Date) {
   const values = Object.fromEntries(persianFormatter.formatToParts(date).map((part) => [part.type, part.value]));
   return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
+    year: Number(normalizeDigits(values.year)),
+    month: Number(normalizeDigits(values.month)),
+    day: Number(normalizeDigits(values.day)),
   };
 }
 
