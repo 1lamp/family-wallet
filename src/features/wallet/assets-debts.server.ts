@@ -12,6 +12,16 @@ const dateKey = (value: Date | string | null | undefined) => {
 const today = () => new Date().toISOString().slice(0, 10);
 const id = () => crypto.randomUUID();
 
+async function getTablooUsdRateToman(): Promise<number | null> {
+  try {
+    const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
+    if (!response.ok) return null;
+    const payload = await response.json() as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> };
+    const dollar = payload.data?.find((item) => item.symbol === "USD_IRR_FREE");
+    return dollar && dollar.currency === "IRT" && !dollar.stale && Number.isFinite(dollar.price) && Number(dollar.price) > 0 ? Number(dollar.price) : null;
+  } catch { return null; }
+}
+
 export async function getAssetsDebtsSnapshot() {
   const [assetRows, operationRows, priceRows, debtRows, installmentRows] = await Promise.all([
     db.select().from(assets).where(eq(assets.isActive, true)).orderBy(desc(assets.createdAt)),
@@ -44,8 +54,19 @@ export async function getAssetsDebtsSnapshot() {
     ...row, amount: String(row.amount), dueDate: dateKey(row.dueDate),
     status: row.status === "paid" ? "paid" : row.status === "overdue" || dateKey(row.dueDate) < today() ? "overdue" : "pending",
   }));
+  const usdRateToman = await getTablooUsdRateToman();
+  const coinKinds = ["full", "half", "quarter", "gram"] as const;
+  const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
     assets: assetsView,
+    summary: {
+      goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
+      currencyCryptoUsd: usdRateToman ? assetsView.filter((asset) => asset.type === "currency" || asset.type === "crypto").reduce((sum, asset) => sum + asset.currentValue, 0) / usdRateToman : null,
+      usdRateToman,
+      coinCounts,
+      coinValue: assetsView.filter((asset) => asset.type === "coin").reduce((sum, asset) => sum + asset.currentValue, 0),
+      investmentValue: assetsView.filter((asset) => asset.type === "stock" || asset.type === "fund").reduce((sum, asset) => sum + asset.currentValue, 0),
+    },
     debts: debtRows.map((d) => ({
       ...d, totalAmount: String(d.totalAmount), remainingAmount: String(d.remainingAmount),
       startDate: dateKey(d.startDate), dueDate: dateKey(d.dueDate),
@@ -62,9 +83,9 @@ export async function getAssetsDebtsSnapshot() {
   };
 }
 
-export async function createAsset(input: { name: string; symbol: string; type: "gold"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string }) {
+export async function createAsset(input: { name: string; symbol: string; type: "gold"|"coin"|"crypto"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string; coinKind: "full"|"half"|"quarter"|"gram"|""; fundMarket: "listed"|"unlisted"|""; priceBasis: "nav_issue"|"nav_redeem"|"nav_statistical"|"" }) {
   const assetId = id();
-  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.symbol.trim() || null, type: input.type, unit: input.unit.trim(), purity: input.purity ? input.purity : null, isActive: true });
+  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.symbol.trim() || null, type: input.type, unit: input.unit.trim(), purity: input.purity ? input.purity : null, coinKind: input.type === "coin" && input.coinKind ? input.coinKind : null, fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" && input.priceBasis ? input.priceBasis : null, isActive: true });
   return { id: assetId };
 }
 

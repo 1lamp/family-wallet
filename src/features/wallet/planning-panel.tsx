@@ -52,10 +52,3 @@ export function PlanningPanel({planning,accounts,categories,onRefresh,section="a
 }
 function Field({label,children}:{label:string;children:React.ReactNode}){return <label className="form-field">{label}{children}</label>;}
 function Empty({children}:{children:React.ReactNode}){return <div className="empty-state">{children}</div>;}
-</Field>
- <div className="md:col-span-2"><Button type="submit" disabled={busy||!accounts.length}><Plus size={14}/>ثبت پرداخت دوره‌ای</Button></div></form>
- {planning.recurring.length?planning.recurring.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><strong>{item.title}</strong><p className="mt-1 text-xs text-muted-foreground">{item.categoryName??"بدون دسته‌بندی"} · {item.accountName} · {item.frequency==="monthly"?"ماهانه":item.frequency==="weekly"?"هفتگی":"سالانه"}</p><p className="mt-1 text-xs text-muted-foreground">سررسید بعدی: {jalaliDate(item.nextDueDate)} · {item.nextDueDate<today()?"عقب‌افتاده":item.nextDueDate===today()?"سررسید امروز":"در انتظار"}</p></div><div className="flex items-center gap-2"><strong className="text-sm">{money(item.amount)} تومان</strong><Button size="sm" disabled={busy} onClick={()=>void run(()=>payRecurringExpenseFn({data:{id:item.id}}))}>ثبت پرداخت</Button><Button size="sm" variant="ghost" disabled={busy} onClick={()=>void run(()=>archiveRecurringExpenseFn({data:{id:item.id}}))}>غیرفعال</Button></div></article>):<Empty>هنوز هزینه دوره‌ای ثبت نشده است.</Empty>}</section>}
- </div>;
-}
-function Field({label,children}:{label:string;children:React.ReactNode}){return <label className="form-field">{label}{children}</label>;}
-function Empty({children}:{children:React.ReactNode}){return <div className="empty-state">{children}</div>;}

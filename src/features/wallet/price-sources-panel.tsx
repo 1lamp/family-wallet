@@ -11,6 +11,8 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
   const [assetId, setAssetId] = useState(assets[0]?.id ?? "");
   const [url, setUrl] = useState("");
   const [jsonPath, setJsonPath] = useState("data.price");
+  const [provider, setProvider] = useState<"custom"|"tabloo"|"tsetmc">("tabloo");
+  const [externalSymbol, setExternalSymbol] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -39,17 +41,20 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
     <div><h3 className="font-semibold">منابع قیمت آنلاین</h3><p className="text-xs text-muted-foreground mt-1">برای هر دارایی می‌توان چند منبع JSON تعریف کرد. مسیر فیلد قیمت مانند data.price است؛ دریافت قیمت فقط با فشردن دکمه انجام می‌شود.</p></div>
     {assets.length ? <form className="grid md:grid-cols-2 gap-2" onSubmit={(event) => {
       event.preventDefault();
-      void run(() => createPriceSourceFn({ data: { assetId, name, url, jsonPath } }));
-      setName(""); setUrl("");
+      void run(() => createPriceSourceFn({ data: { assetId, name, url, jsonPath, provider, externalSymbol } }));
+      setName(""); setUrl(""); setExternalSymbol("");
     }}>
       <label className="form-field">دارایی<select className="form-input" required value={assetId} onChange={(e) => setAssetId(e.target.value)}>{assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label>
       <label className="form-field">نام منبع<input className="form-input" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً منبع قیمت صندوق"/></label>
-      <label className="form-field md:col-span-2">آدرس API (HTTPS)<input className="form-input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/quote"/></label>
+      <label className="form-field">نوع منبع<select className="form-input" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}><option value="tabloo">Tabloo</option><option value="tsetmc">TSETMC</option><option value="custom">سایت اختصاصی صندوق / JSON</option></select></label>
+      <label className="form-field">شناسه نماد / InsCode<input className="form-input" value={externalSymbol} onChange={(e) => setExternalSymbol(e.target.value)} placeholder={provider === "tabloo" ? "مثلاً USD_IRR_FREE یا GOLD_18K_IRR" : "کد نماد در TSETMC"}/></label>
+      {provider === "custom" && <><label className="form-field md:col-span-2">آدرس API (HTTPS)<input className="form-input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/quote"/></label>
       <label className="form-field">مسیر JSON قیمت<input className="form-input" required value={jsonPath} onChange={(e) => setJsonPath(e.target.value)} placeholder="data.price"/></label>
-      <div className="flex items-end"><Button type="submit" disabled={busy || !assetId}>افزودن منبع</Button></div>
+      </>}
+      <div className="flex items-end"><Button type="submit" disabled={busy || !assetId || !externalSymbol.trim() || (provider === "custom" && (!url || !jsonPath))}>افزودن منبع</Button></div>
     </form> : <p className="text-sm text-muted-foreground">ابتدا یک دارایی تعریف کنید.</p>}
     {sources.length ? <div className="grid gap-2">{sources.map((source) => <div key={source.id} className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><strong className="text-sm">{source.name}</strong><p className="text-xs text-muted-foreground">{source.assetName} · {source.jsonPath} · {source.isActive ? "فعال" : "غیرفعال"}</p><p className="text-xs text-muted-foreground truncate max-w-xl" dir="ltr">{source.url}</p>{source.lastError && <p className="text-xs text-expense mt-1">{source.lastError}</p>}{source.lastFetchedAt && <p className="text-xs text-muted-foreground mt-1">آخرین دریافت: {new Date(source.lastFetchedAt).toLocaleString("fa-IR")}</p>}</div>
+      <div className="min-w-0"><strong className="text-sm">{source.name}</strong><p className="text-xs text-muted-foreground">{source.assetName} · {source.provider} · {source.externalSymbol ?? source.jsonPath} · {source.isActive ? "فعال" : "غیرفعال"}</p>{source.url && <p className="text-xs text-muted-foreground truncate max-w-xl" dir="ltr">{source.url}</p>}{source.lastError && <p className="text-xs text-expense mt-1">{source.lastError}</p>}{source.lastFetchedAt && <p className="text-xs text-muted-foreground mt-1">آخرین دریافت: {new Date(source.lastFetchedAt).toLocaleString("fa-IR")}</p>}</div>
       <div className="flex gap-2"><Button size="sm" disabled={busy || !source.isActive} onClick={() => void run(() => fetchPriceSourceFn({ data: { id: source.id } }))}>دریافت قیمت</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => setPriceSourceActiveFn({ data: { id: source.id, isActive: !source.isActive } }))}>{source.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</Button></div>
     </div>)}</div> : <p className="text-sm text-muted-foreground">هنوز منبعی تعریف نشده است.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}

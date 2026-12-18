@@ -36,6 +36,13 @@
       "when": 1797343600000,
       "tag": "0004_bank_account_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1797612000000,
+      "tag": "0005_asset_types_and_account_types",
+      "breakpoints": true
     }
   ]
 }

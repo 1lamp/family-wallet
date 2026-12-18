@@ -8,7 +8,7 @@ export type WalletAccount = {
   ibanLast4: string | null;
   accountNumberLast4: string | null;
   paymentPriority: number;
-  accountType: "bank" | "cash" | "wallet" | "other";
+  accountType: "bank" | "wallet";
   initialBalance: string;
   balance?: number;
 };
