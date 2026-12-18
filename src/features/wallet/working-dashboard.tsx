@@ -1,3 +1,4 @@
+import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useMemo, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Landmark, Plus, Wallet } from "lucide-react";
@@ -6,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
+
 import {
   archiveWalletAccountFn,
   createLedgerTransactionFn,
@@ -243,7 +245,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
             {transactionDraft.type !== "transfer" ? <Field label="دسته‌بندی (اختیاری)"><input value={transactionDraft.category} onChange={(e) => setTransactionDraft({ ...transactionDraft, category: e.target.value })} placeholder={transactionDraft.type === "expense" ? "مثلاً خرید و مواد غذایی" : "مثلاً حقوق"} className="field" /></Field> : null}
             <Field label="شرح تراکنش"><input value={transactionDraft.description} onChange={(e) => setTransactionDraft({ ...transactionDraft, description: e.target.value })} placeholder="مثلاً خرید هفتگی خانه" className="field" /></Field>
             <Field label="ثبت‌کننده"><input required minLength={2} value={transactionDraft.performedBy} onChange={(e) => setTransactionDraft({ ...transactionDraft, performedBy: e.target.value })} placeholder="مثلاً بهنام یا مهتیه" className="field" /></Field>
-            <Field label="تاریخ"><input required type="date" value={transactionDraft.transactionDate} onChange={(e) => setTransactionDraft({ ...transactionDraft, transactionDate: e.target.value })} className="field" /></Field>
+            <Field label="تاریخ"><PersianDatePicker value={transactionDraft.transactionDate} onChange={value => setTransactionDraft({ ...transactionDraft, transactionDate: value })} required /></Field>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <Button type="submit" disabled={busy}>{busy ? "در حال ثبت..." : "ثبت نهایی تراکنش"}</Button>
           </form>

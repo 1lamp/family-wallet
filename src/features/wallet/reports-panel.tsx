@@ -1,3 +1,4 @@
+import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Search, ChevronLeft, ChevronRight, TrendingUp, Wallet, ChartNoAxesCombined, Coins } from "lucide-react";
@@ -6,6 +7,7 @@ import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 import type { getFinancialReports, searchAdvancedTransactions } from "./reports.server";
 import { getFinancialReportsFn, searchAdvancedTransactionsFn } from "./reports.functions";
+
 
 type Reports = Awaited<ReturnType<typeof getFinancialReports>>;
 type SearchResult = Awaited<ReturnType<typeof searchAdvancedTransactions>>;
@@ -70,8 +72,8 @@ export function ReportsPanel({initial,accounts}:{initial:Reports;accounts:Accoun
     <Field label="نوع تراکنش"><select className="form-input" value={filters.type} onChange={e=>setFilters({...filters,type:e.target.value as SearchFilters["type"]})}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال</option><option value="asset_buy">خرید دارایی</option><option value="asset_sell">فروش دارایی</option><option value="adjustment">تسویه بدهی/طلب</option></select></Field>
     <Field label="حساب"><select className="form-input" value={filters.accountId} onChange={e=>setFilters({...filters,accountId:e.target.value})}><option value="">همه حساب‌ها</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
     <Field label="دسته‌بندی"><select className="form-input" value={filters.categoryId} onChange={e=>setFilters({...filters,categoryId:e.target.value})}><option value="">همه دسته‌ها</option>{report.categoryOptions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-    <Field label="از تاریخ"><input className="form-input" type="date" value={filters.fromDate} onChange={e=>setFilters({...filters,fromDate:e.target.value})}/></Field>
-    <Field label="تا تاریخ"><input className="form-input" type="date" value={filters.toDate} onChange={e=>setFilters({...filters,toDate:e.target.value})}/></Field>
+    <Field label="از تاریخ"><PersianDatePicker value={filters.fromDate} onChange={value =>setFilters({...filters,fromDate:value})} /></Field>
+    <Field label="تا تاریخ"><PersianDatePicker value={filters.toDate} onChange={value =>setFilters({...filters,toDate:value})} /></Field>
     <div className="flex items-end gap-2"><Button type="submit" className="w-full" disabled={busy}><Search size={14}/>جستجو</Button><Button type="button" variant="outline" onClick={()=>{setFilters({query:"",type:"all",accountId:"",categoryId:"",fromDate:"",toDate:""});setSearchResult(null);}}>پاک‌کردن</Button></div>
    </form>
    {searchResult&&<><p className="text-xs text-muted-foreground">{faNumber(searchResult.total)} نتیجه · صفحه {faNumber(searchResult.page)} از {faNumber(searchResult.pages)}</p>{searchResult.rows.length?<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[700px] text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{["شرح","نوع","مبلغ","حساب","دسته‌بندی","ثبت‌کننده","تاریخ"].map(x=><th key={x} className="p-3 text-right font-medium">{x}</th>)}</tr></thead><tbody>{searchResult.rows.map(row=><tr key={row.id} className="border-t"><td className="p-3">{row.description||row.assetName||"بدون شرح"}</td><td className="p-3">{labels[row.type]??row.type}</td><td className={"p-3 font-semibold "+typeStyle(row.type)}>{money(row.amount)}</td><td className="p-3">{row.type==="transfer"?(row.fromAccountName??"—")+" ← "+(row.toAccountName??"—"):row.type==="income"?(row.toAccountName??"—"):(row.fromAccountName??"—")}</td><td className="p-3">{row.category??row.assetName??"—"}</td><td className="p-3">{row.actor??"—"}</td><td className="p-3 text-xs text-muted-foreground">{jalaliDate(row.transactionDate)}</td></tr>)}</tbody></table></div>:<Empty>تراکنشی با این فیلترها پیدا نشد.</Empty>}
