@@ -455,3 +455,98 @@ textarea.form-input { min-height: 85px; padding: 11px; resize: vertical; }
   white-space: normal;
 }
 .mobile-menu-list .wallet-navigation span { display: inline; }
+
+/* Wide, opaque workspace dialogs: prevent background bleed-through and horizontal scrolling. */
+.wallet-dialog,
+.wallet-panel-dialog {
+  box-sizing: border-box;
+  width: min(1440px, calc(100vw - 56px));
+  max-width: none !important;
+  max-height: calc(100dvh - 48px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--background) !important;
+  color: var(--foreground);
+  opacity: 1;
+  isolation: isolate;
+}
+.wallet-dialog *,
+.wallet-panel-dialog * {
+  box-sizing: border-box;
+}
+.wallet-dialog > *,
+.wallet-panel-dialog > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.wallet-dialog .overflow-x-auto,
+.wallet-panel-dialog .overflow-x-auto {
+  max-width: 100%;
+  overflow-x: hidden !important;
+}
+.wallet-dialog table,
+.wallet-panel-dialog table,
+.assets-investment-panel table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.wallet-dialog th,
+.wallet-dialog td,
+.wallet-panel-dialog th,
+.wallet-panel-dialog td,
+.assets-investment-panel th,
+.assets-investment-panel td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.wallet-dialog .flex,
+.wallet-panel-dialog .flex {
+  flex-wrap: wrap;
+}
+.wallet-dialog input,
+.wallet-dialog select,
+.wallet-dialog textarea,
+.wallet-panel-dialog input,
+.wallet-panel-dialog select,
+.wallet-panel-dialog textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.wallet-dialog .wallet-dialog,
+.wallet-panel-dialog .wallet-dialog {
+  background: var(--background) !important;
+}
+@media (max-width: 760px) {
+  .wallet-dialog,
+  .wallet-panel-dialog {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 24px);
+    padding: 18px 14px;
+  }
+  .wallet-dialog .transaction-table,
+  .wallet-panel-dialog .transaction-table {
+    font-size: 10px;
+  }
+  .wallet-dialog .transaction-table th,
+  .wallet-dialog .transaction-table td,
+  .wallet-panel-dialog .transaction-table th,
+  .wallet-panel-dialog .transaction-table td {
+    padding: 7px 4px;
+    font-size: 10px;
+  }
+  .wallet-dialog .transaction-table th:nth-child(3),
+  .wallet-dialog .transaction-table td:nth-child(3),
+  .wallet-dialog .transaction-table th:nth-child(4),
+  .wallet-dialog .transaction-table td:nth-child(4),
+  .wallet-panel-dialog .transaction-table th:nth-child(3),
+  .wallet-panel-dialog .transaction-table td:nth-child(3),
+  .wallet-panel-dialog .transaction-table th:nth-child(4),
+  .wallet-panel-dialog .transaction-table td:nth-child(4) {
+    display: none;
+  }
+}

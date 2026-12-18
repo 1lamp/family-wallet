@@ -13,13 +13,11 @@ import {
   updateWalletAccountFn,
 } from "./ledger/ledger.functions";
 
-type AccountType = "bank" | "cash" | "wallet" | "other";
+type AccountType = "bank" | "wallet";
 type TransactionType = "income" | "expense" | "transfer";
 const accountTypeLabels: Record<AccountType, string> = {
   bank: "حساب بانکی",
-  cash: "وجه نقد",
   wallet: "کیف پول",
-  other: "سایر",
 };
 const transactionLabels: Record<TransactionType, string> = {
   income: "درآمد",
@@ -170,7 +168,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
             <div className="rounded-xl border border-dashed p-8 text-center">
               <Landmark className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
               <p className="font-medium">هنوز حسابی ثبت نکرده‌ای.</p>
-              <p className="mt-1 text-sm text-muted-foreground">اولین حساب بانکی یا وجه نقد خانواده را اضافه کن.</p>
+              <p className="mt-1 text-sm text-muted-foreground">اولین حساب بانکی یا کیف پول خانواده را اضافه کن.</p>
               <Button className="mt-4" onClick={() => openAccountEditor()}><Plus className="ml-2 h-4 w-4" />افزودن اولین حساب</Button>
             </div>
           ) : (
@@ -225,7 +223,7 @@ export function WorkingDashboard({ snapshot }: { snapshot: WalletSnapshot }) {
           <form onSubmit={saveAccount} className="mt-4 grid gap-3">
             <Field label="نام نمایشی حساب"><input required minLength={2} maxLength={150} value={accountDraft.name} onChange={(e) => setAccountDraft({ ...accountDraft, name: e.target.value })} placeholder="مثلاً بانک سامان بهنام" className="field" /></Field>
             <Field label="نام بانک (اختیاری)"><input maxLength={100} value={accountDraft.bankName} onChange={(e) => setAccountDraft({ ...accountDraft, bankName: e.target.value })} placeholder="مثلاً بانک سامان" className="field" /></Field>
-            <Field label="نوع حساب"><select value={accountDraft.accountType} onChange={(e) => setAccountDraft({ ...accountDraft, accountType: e.target.value as AccountType })} className="field"><option value="bank">حساب بانکی</option><option value="cash">وجه نقد</option><option value="wallet">کیف پول</option><option value="other">سایر</option></select></Field>
+            <Field label="نوع حساب"><select value={accountDraft.accountType} onChange={(e) => setAccountDraft({ ...accountDraft, accountType: e.target.value as AccountType })} className="field"><option value="bank">حساب بانکی</option><option value="wallet">کیف پول</option></select></Field>
             {!editingAccountId ? <Field label="موجودی اولیه (تومان)"><input required inputMode="decimal" value={accountDraft.initialBalance} onChange={(e) => setAccountDraft({ ...accountDraft, initialBalance: e.target.value })} className="field" placeholder="مثلاً 25000000" /></Field> : <p className="text-xs text-muted-foreground">موجودی اولیه تغییر نمی‌کند تا سوابق مالی و محاسبات قبلی دست‌نخورده بماند.</p>}
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
             <Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : editingAccountId ? "ذخیره تغییرات" : "ذخیره حساب"}</Button>

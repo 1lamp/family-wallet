@@ -153,7 +153,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
 
 export async function addWalletAccount(input: {
   bankName: string;
-  accountType: "bank" | "cash" | "wallet" | "other";
+  accountType: "bank" | "wallet";
   initialBalance: string;
   ownerMemberId: string | null;
   cardNumber: string;
@@ -168,7 +168,7 @@ export async function addWalletAccount(input: {
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
   const accountLabel = input.accountType === "bank"
     ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : [{ cash: "وجه نقد", wallet: "کیف پول", other: "سایر", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
+    : [{ wallet: "کیف پول", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
   await db.insert(accounts).values({
     id,
     name: accountLabel || "حساب جدید",
@@ -190,7 +190,7 @@ export async function addWalletAccount(input: {
 
 export async function updateWalletAccount(id: string, input: {
   bankName: string;
-  accountType: "bank" | "cash" | "wallet" | "other";
+  accountType: "bank" | "wallet";
   ownerMemberId: string | null;
   cardNumber: string;
   iban: string;
@@ -203,7 +203,7 @@ export async function updateWalletAccount(id: string, input: {
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
   const accountLabel = input.accountType === "bank"
     ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : [{ cash: "وجه نقد", wallet: "کیف پول", other: "سایر", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
+    : [{ wallet: "کیف پول", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
   await db.update(accounts).set({
     name: accountLabel || "حساب جدید",
     bankName: input.bankName.trim() || null,
