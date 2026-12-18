@@ -101,6 +101,7 @@ export function PersianDatePicker({
           disabled={disabled}
           className={cn("w-full justify-between gap-2 text-right font-normal", className)}
           aria-label="انتخاب تاریخ شمسی"
+          aria-required={required}
         >
           <span className={value ? "" : "text-muted-foreground"}>{value ? jalaliDate(value) : placeholder}</span>
           <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
@@ -149,7 +150,7 @@ export function PersianDatePicker({
           <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>بستن</Button>
         </div>
       </PopoverContent>
-      {required && <input aria-hidden="true" tabIndex={-1} className="sr-only" required value={value} readOnly />}
+      {required && <input tabIndex={-1} className="sr-only" required value={value} onChange={() => {}} />}
     </Popover>
   );
 }
