@@ -1,6 +1,6 @@
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useState } from "react";
-import { Plus, Coins, HandCoins, Gem, Landmark, Banknote, ChartNoAxesCombined, Bitcoin } from "lucide-react";
+import { Plus, Coins, HandCoins, Gem, Landmark, Banknote, ChartNoAxesCombined, Bitcoin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
@@ -11,12 +11,11 @@ import {
 import type { WalletSnapshot } from "./ledger/ledger.server";
 
 
-
 type Portfolio = Awaited<ReturnType<typeof import("./assets-debts.server").getAssetsDebtsSnapshot>>;
 type Account = WalletSnapshot["accounts"][number];
 const money = (n: number | string) => toman(Number(n) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const clean = (v: string) => v.replace(/[٬,\s]/g,"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+const clean = (v: string) => v.replace(/[٬,\\s]/g,"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const assetTypes = { gold: "طلا", coin: "سکه", crypto: "رمزارز", fund: "صندوق", stock: "سهام", currency: "ارز", other: "سایر" };
 const units = { gold: "گرم", coin: "عدد", crypto: "واحد", fund: "واحد", stock: "سهم", currency: "واحد", other: "واحد" };
 
@@ -61,7 +60,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
         <article className="metric rounded-xl border p-3 min-w-0"><div className="flex items-center gap-2"><ChartNoAxesCombined size={18} className="text-violet-600"/><Landmark size={18} className="text-violet-600"/><span className="text-sm font-semibold">سهام و صندوق</span></div><p className="mt-3 text-base font-bold tabular-nums">{money(portfolio.summary.investmentValue)} <span className="text-[10px] font-normal">تومان</span></p><p className="mt-1 text-[10px] text-muted-foreground">ارزش کل سهام و صندوق‌ها</p></article>
       </div>
 
-      {portfolio.assets.length ? <div className="w-full min-w-0 overflow-hidden"><table className="transaction-table"><thead><tr><th>دارایی</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت مبنا</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{portfolio.assets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.type === "fund" && a.fundMarket ? ` · ${a.fundMarket === "listed" ? "بورسی" : "غیربورسی"}` : ""}{a.symbol ? ` · ${a.symbol}` : ""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td>{a.hasMarketPrice ? money(a.latestPrice ?? 0) : <span className="text-muted-foreground">بهای خرید</span>}</td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button><Button size="sm" variant="ghost" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}>قیمت روز</Button></div></td></tr>)}</tbody></table></div> : <Empty>هنوز دارایی ثبت نشده است. ابتدا یک دارایی بسازید و سپس خرید آن را ثبت کنید.</Empty>}
+      {portfolio.assets.length ? <div className="w-full min-w-0 overflow-hidden"><table className="transaction-table"><thead><tr><th>دارایی</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت مبنا</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{portfolio.assets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.type === "fund" && a.fundMarket ? ` · ${a.fundMarket === "listed" ? "بورسی" : "غیربورسی"}` : ""}{a.symbol ? ` · ${a.symbol}` : ""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td><div className="flex items-center gap-2">{a.hasMarketPrice ? money(a.latestPrice ?? 0) : <span className="text-muted-foreground">بهای خرید</span>}<Button type="button" size="icon" variant="ghost" className="h-7 w-7" title="ثبت یا به‌روزرسانی قیمت روز" aria-label="ثبت یا به‌روزرسانی قیمت روز" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}><RefreshCw size={14}/></Button></div></td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button></div></td></tr>)}</tbody></table></div> : <Empty>هنوز دارایی ثبت نشده است. ابتدا یک دارایی بسازید و سپس خرید آن را ثبت کنید.</Empty>}
     </section>}
     {section === "debts" && <section>
       <div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-semibold flex items-center gap-2"><HandCoins size={16}/>بدهی‌ها و مطالبات</h3><Button size="sm" onClick={()=>{setError("");setDialog("debt");}}><Plus size={14}/>ثبت بدهی یا طلب</Button></div>
@@ -106,7 +105,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
         )}
         {dialog==="price" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>recordAssetPriceFn({data:{assetId,price:clean(price)}}));}}><Field label="قیمت روز هر واحد (تومان)"><input className="form-input" required value={price} onChange={e=>setPrice(e.target.value)}/></Field><Submit busy={busy}/></form>}
         {dialog==="debt" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>createDebtFn({data:{...debt,totalAmount:clean(debt.totalAmount),firstInstallmentAmount:clean(debt.firstInstallmentAmount)}}));}}><Field label="عنوان"><input className="form-input" required minLength={2} value={debt.title} onChange={e=>setDebt({...debt,title:e.target.value})}/></Field><Field label="نوع"><select className="form-input" value={debt.type} onChange={e=>setDebt({...debt,type:e.target.value as "payable"|"receivable"})}><option value="payable">بدهی ما</option><option value="receivable">طلب ما</option></select></Field><Field label="طرف حساب"><input className="form-input" value={debt.personName} onChange={e=>setDebt({...debt,personName:e.target.value})}/></Field><Field label="مبلغ کل (تومان)"><input className="form-input" required value={debt.totalAmount} onChange={e=>setDebt({...debt,totalAmount:e.target.value})}/></Field><Field label="تاریخ شروع"><PersianDatePicker value={debt.startDate} onChange={value =>setDebt({...debt,startDate:value})} required /></Field><Field label="سررسید نهایی"><PersianDatePicker value={debt.dueDate} onChange={value =>setDebt({...debt,dueDate:value})} /></Field><Field label="مبلغ قسط اول (اختیاری)"><input className="form-input" value={debt.firstInstallmentAmount} onChange={e=>setDebt({...debt,firstInstallmentAmount:e.target.value})}/></Field><Field label="تاریخ قسط اول"><PersianDatePicker value={debt.firstInstallmentDate} onChange={value =>setDebt({...debt,firstInstallmentDate:value})} /></Field><Field label="توضیحات"><input className="form-input" value={debt.description} onChange={e=>setDebt({...debt,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
-        {dialog==="installment" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>addDebtInstallmentFn({data:{...installment,debtId,amount:clean(installment.amount)}}));}}><Field label="مبلغ قسط (تومان)"><input className="form-input" required value={installment.amount} onChange={e=>setInstallment({...installment,amount:e.target.value})}/></Field><Field label="سررسید"><PersianDatePicker value={installment.dueDate} onChange={value =>setInstallment({...installment,dueDate:value})} required /></Field><Field label="توضیحات"><input className="form-input" value={installment.description} onChange={e=>setInstallment({...installment,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
+        {dialog==="installment" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>addDebtInstallmentFn({data:{...installment,debtId,amount:clean(installment.amount)}}));}}><Field label="مبلغ قسط (تومان)"><input className="form-input" required value={installment.amount} onChange={e=>setInstallment({...installment,amount:e.target.value})}/></Field><Field label="سررسید"><PersianDatePicker value={installment.dueDate} onChange={value=>setInstallment({...installment,dueDate:value})} required /></Field><Field label="توضیحات"><input className="form-input" value={installment.description} onChange={e=>setInstallment({...installment,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
         {error&&<p className="form-error" role="alert">{error}</p>}
       </DialogContent>
     </Dialog>
@@ -115,3 +114,10 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
 function Summary({label,value}:{label:string;value:string}) { return <div className="metric rounded-xl border p-3"><span className="text-xs text-muted-foreground">{label}</span><strong className="block mt-2 text-sm">{value} <small className="text-muted-foreground">تومان</small></strong></div>; }
 function Empty({children}:{children:React.ReactNode}) { return <div className="empty-state">{children}</div>; }
 function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>; }
+function Submit({busy}:{busy:boolean}) {
+  return (
+    <Button type="submit" disabled={busy}>
+      {busy ? "در حال ثبت..." : "ثبت"}
+    </Button>
+  );
+}
