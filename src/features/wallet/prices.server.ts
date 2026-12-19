@@ -81,7 +81,17 @@ export async function fetchPriceSource(sourceId: string) {
       const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error(`دریافت Tabloo ناموفق بود: HTTP ${response.status}`);
       payload = await response.json();
-      const data = (payload as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> }).data ?? [];
+      const root = payload as {
+        data?: {
+          categories?: Record<string, Array<{
+            symbol?: string;
+            price?: number;
+            currency?: string;
+            stale?: boolean;
+          }>>;
+        };
+      };
+      const data = Object.values(root.data?.categories ?? {}).flat();
       const quote = data.find((item) => item.symbol === source.externalSymbol);
       if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Tabloo پیدا نشد.");
       let price = Number(quote.price);

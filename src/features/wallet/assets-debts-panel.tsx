@@ -115,3 +115,10 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
 function Summary({label,value}:{label:string;value:string}) { return <div className="metric rounded-xl border p-3"><span className="text-xs text-muted-foreground">{label}</span><strong className="block mt-2 text-sm">{value} <small className="text-muted-foreground">تومان</small></strong></div>; }
 function Empty({children}:{children:React.ReactNode}) { return <div className="empty-state">{children}</div>; }
 function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>; }
+function Submit({busy}:{busy:boolean}) {
+  return (
+    <Button type="submit" disabled={busy}>
+      {busy ? "در حال ثبت..." : "ثبت"}
+    </Button>
+  );
+}
