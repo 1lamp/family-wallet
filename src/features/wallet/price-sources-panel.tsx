@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { listPriceSourcesFn, createPriceSourceFn, fetchPriceSourceFn, setPriceSourceActiveFn } from "./prices.functions";
+import { listPriceSourcesFn, createPriceSourceFn, fetchPriceSourceFn, setPriceSourceActiveFn, deletePriceSourceFn } from "./prices.functions";
 
 type AssetOption = { id: string; name: string };
 type Source = Awaited<ReturnType<typeof listPriceSourcesFn>>[number];
@@ -55,7 +56,7 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
     </form> : <p className="text-sm text-muted-foreground">ابتدا یک دارایی تعریف کنید.</p>}
     {sources.length ? <div className="grid gap-2">{sources.map((source) => <div key={source.id} className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0"><strong className="text-sm">{source.name}</strong><p className="text-xs text-muted-foreground">{source.assetName} · {source.provider} · {source.externalSymbol ?? source.jsonPath} · {source.isActive ? "فعال" : "غیرفعال"}</p>{source.url && <p className="text-xs text-muted-foreground truncate max-w-xl" dir="ltr">{source.url}</p>}{source.lastError && <p className="text-xs text-expense mt-1">{source.lastError}</p>}{source.lastFetchedAt && <p className="text-xs text-muted-foreground mt-1">آخرین دریافت: {new Date(source.lastFetchedAt).toLocaleString("fa-IR")}</p>}</div>
-      <div className="flex gap-2"><Button size="sm" disabled={busy || !source.isActive} onClick={() => void run(() => fetchPriceSourceFn({ data: { id: source.id } }))}>دریافت قیمت</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => setPriceSourceActiveFn({ data: { id: source.id, isActive: !source.isActive } }))}>{source.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</Button></div>
+      <div className="flex gap-2"><Button size="sm" disabled={busy || !source.isActive} onClick={() => void run(() => fetchPriceSourceFn({ data: { id: source.id } }))}>دریافت قیمت</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => setPriceSourceActiveFn({ data: { id: source.id, isActive: !source.isActive } }))}>{source.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}</Button><Button size="sm" variant="outline" className="text-expense" disabled={busy} onClick={() => { if (window.confirm(`منبع قیمت «${source.name}» حذف شود؟ تاریخچه قیمت‌ها حفظ خواهد شد.`)) void run(() => deletePriceSourceFn({ data: { id: source.id } })); }}><Trash2 size={14}/>حذف</Button></div>
     </div>)}</div> : <p className="text-sm text-muted-foreground">هنوز منبعی تعریف نشده است.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <p className="text-xs text-muted-foreground">فقط دامنه‌های HTTPS که در PRICE_SOURCE_ALLOWED_HOSTS سرور مجاز شده‌اند پذیرفته می‌شوند. قیمت دستی همچنان به‌عنوان روش جایگزین در دسترس است.</p>
