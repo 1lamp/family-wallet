@@ -11,12 +11,11 @@ import {
 import type { WalletSnapshot } from "./ledger/ledger.server";
 
 
-
 type Portfolio = Awaited<ReturnType<typeof import("./assets-debts.server").getAssetsDebtsSnapshot>>;
 type Account = WalletSnapshot["accounts"][number];
 const money = (n: number | string) => toman(Number(n) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const clean = (v: string) => v.replace(/[٬,\s]/g,"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+const clean = (v: string) => v.replace(/[٬,\\s]/g,"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const assetTypes = { gold: "طلا", coin: "سکه", crypto: "رمزارز", fund: "صندوق", stock: "سهام", currency: "ارز", other: "سایر" };
 const units = { gold: "گرم", coin: "عدد", crypto: "واحد", fund: "واحد", stock: "سهم", currency: "واحد", other: "واحد" };
 
@@ -106,7 +105,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
         )}
         {dialog==="price" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>recordAssetPriceFn({data:{assetId,price:clean(price)}}));}}><Field label="قیمت روز هر واحد (تومان)"><input className="form-input" required value={price} onChange={e=>setPrice(e.target.value)}/></Field><Submit busy={busy}/></form>}
         {dialog==="debt" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>createDebtFn({data:{...debt,totalAmount:clean(debt.totalAmount),firstInstallmentAmount:clean(debt.firstInstallmentAmount)}}));}}><Field label="عنوان"><input className="form-input" required minLength={2} value={debt.title} onChange={e=>setDebt({...debt,title:e.target.value})}/></Field><Field label="نوع"><select className="form-input" value={debt.type} onChange={e=>setDebt({...debt,type:e.target.value as "payable"|"receivable"})}><option value="payable">بدهی ما</option><option value="receivable">طلب ما</option></select></Field><Field label="طرف حساب"><input className="form-input" value={debt.personName} onChange={e=>setDebt({...debt,personName:e.target.value})}/></Field><Field label="مبلغ کل (تومان)"><input className="form-input" required value={debt.totalAmount} onChange={e=>setDebt({...debt,totalAmount:e.target.value})}/></Field><Field label="تاریخ شروع"><PersianDatePicker value={debt.startDate} onChange={value =>setDebt({...debt,startDate:value})} required /></Field><Field label="سررسید نهایی"><PersianDatePicker value={debt.dueDate} onChange={value =>setDebt({...debt,dueDate:value})} /></Field><Field label="مبلغ قسط اول (اختیاری)"><input className="form-input" value={debt.firstInstallmentAmount} onChange={e=>setDebt({...debt,firstInstallmentAmount:e.target.value})}/></Field><Field label="تاریخ قسط اول"><PersianDatePicker value={debt.firstInstallmentDate} onChange={value =>setDebt({...debt,firstInstallmentDate:value})} /></Field><Field label="توضیحات"><input className="form-input" value={debt.description} onChange={e=>setDebt({...debt,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
-        {dialog==="installment" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>addDebtInstallmentFn({data:{...installment,debtId,amount:clean(installment.amount)}}));}}><Field label="مبلغ قسط (تومان)"><input className="form-input" required value={installment.amount} onChange={e=>setInstallment({...installment,amount:e.target.value})}/></Field><Field label="سررسید"><PersianDatePicker value={installment.dueDate} onChange={value =>setInstallment({...installment,dueDate:value})} required /></Field><Field label="توضیحات"><input className="form-input" value={installment.description} onChange={e=>setInstallment({...installment,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
+        {dialog==="installment" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>addDebtInstallmentFn({data:{...installment,debtId,amount:clean(installment.amount)}}));}}><Field label="مبلغ قسط (تومان)"><input className="form-input" required value={installment.amount} onChange={e=>setInstallment({...installment,amount:e.target.value})}/></Field><Field label="سررسید"><PersianDatePicker value={installment.dueDate} onChange={value=>setInstallment({...installment,dueDate:value})} required /></Field><Field label="توضیحات"><input className="form-input" value={installment.description} onChange={e=>setInstallment({...installment,description:e.target.value})}/></Field><Submit busy={busy}/></form>}
         {error&&<p className="form-error" role="alert">{error}</p>}
       </DialogContent>
     </Dialog>
@@ -115,3 +114,10 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
 function Summary({label,value}:{label:string;value:string}) { return <div className="metric rounded-xl border p-3"><span className="text-xs text-muted-foreground">{label}</span><strong className="block mt-2 text-sm">{value} <small className="text-muted-foreground">تومان</small></strong></div>; }
 function Empty({children}:{children:React.ReactNode}) { return <div className="empty-state">{children}</div>; }
 function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>; }
+function Submit({busy}:{busy:boolean}) {
+  return (
+    <Button type="submit" disabled={busy}>
+      {busy ? "در حال ثبت..." : "ثبت"}
+    </Button>
+  );
+}
