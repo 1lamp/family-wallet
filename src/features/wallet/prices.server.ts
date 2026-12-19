@@ -70,6 +70,16 @@ export async function setPriceSourceActive(input: { id: string; isActive: boolea
   return { success: true };
 }
 
+export async function deletePriceSource(sourceId: string) {
+  const [source] = await db.select({ id: priceSources.id }).from(priceSources).where(eq(priceSources.id, sourceId)).limit(1);
+  if (!source) throw new Error("منبع قیمت پیدا نشد.");
+  await db.transaction(async (tx) => {
+    await tx.update(assetPrices).set({ sourceId: null }).where(eq(assetPrices.sourceId, sourceId));
+    await tx.delete(priceSources).where(eq(priceSources.id, sourceId));
+  });
+  return { success: true };
+}
+
 export async function fetchPriceSource(sourceId: string) {
   const [source] = await db.select().from(priceSources).where(and(eq(priceSources.id, sourceId), eq(priceSources.isActive, true))).limit(1);
   if (!source) throw new Error("منبع قیمت فعال پیدا نشد.");
