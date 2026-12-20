@@ -62,6 +62,7 @@ export async function getAssetsDebtsSnapshot() {
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
       goldValue: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.currentValue, 0),
+      currencyCryptoToman: assetsView.filter((asset) => asset.type === "currency" || asset.type === "crypto").reduce((sum, asset) => sum + asset.currentValue, 0),
       currencyCryptoUsd: usdRateToman ? assetsView.filter((asset) => asset.type === "currency" || asset.type === "crypto").reduce((sum, asset) => sum + asset.currentValue, 0) / usdRateToman : null,
       usdRateToman,
       coinCounts,
