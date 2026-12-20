@@ -16,8 +16,8 @@ async function getTablooUsdRateToman(): Promise<number | null> {
   try {
     const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
     if (!response.ok) return null;
-    const payload = await response.json() as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> };
-    const dollar = payload.data?.find((item) => item.symbol === "USD_IRR_FREE");
+    const payload = await response.json() as { data?: { categories?: { currency?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> } } };
+    const dollar = payload.data?.categories?.currency?.find((item) => item.symbol === "USD_IRR_FREE");
     return dollar && dollar.currency === "IRT" && !dollar.stale && Number.isFinite(dollar.price) && Number(dollar.price) > 0 ? Number(dollar.price) : null;
   } catch { return null; }
 }
@@ -58,9 +58,11 @@ export async function getAssetsDebtsSnapshot() {
   const coinKinds = ["full", "half", "quarter", "gram"] as const;
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
-    assets: assetsView,
+    assets: [...assetsView].sort((a, b) => b.currentValue - a.currentValue),
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
+      goldValue: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.currentValue, 0),
+      currencyCryptoToman: assetsView.filter((asset) => asset.type === "currency" || asset.type === "crypto").reduce((sum, asset) => sum + asset.currentValue, 0),
       currencyCryptoUsd: usdRateToman ? assetsView.filter((asset) => asset.type === "currency" || asset.type === "crypto").reduce((sum, asset) => sum + asset.currentValue, 0) / usdRateToman : null,
       usdRateToman,
       coinCounts,
