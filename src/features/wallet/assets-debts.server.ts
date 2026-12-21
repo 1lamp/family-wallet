@@ -12,12 +12,13 @@ const dateKey = (value: Date | string | null | undefined) => {
 const today = () => new Date().toISOString().slice(0, 10);
 const id = () => crypto.randomUUID();
 
-async function getTablooUsdRateToman(): Promise<number | null> {
+async function getIranMarketUsdRateToman(): Promise<number | null> {
   try {
-    const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
+    const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
     if (!response.ok) return null;
-    const payload = await response.json() as { data?: { categories?: { currency?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> } } };
-    const dollar = payload.data?.categories?.currency?.find((item) => item.symbol === "USD_IRR_FREE");
+    const payload = await response.json() as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } };
+    const data = Object.values(payload.data?.categories ?? {}).flat();
+    const dollar = data.find((item) => item.symbol === "USD_IRR_FREE");
     return dollar && dollar.currency === "IRT" && !dollar.stale && Number.isFinite(dollar.price) && Number(dollar.price) > 0 ? Number(dollar.price) : null;
   } catch { return null; }
 }
@@ -54,7 +55,7 @@ export async function getAssetsDebtsSnapshot() {
     ...row, amount: String(row.amount), dueDate: dateKey(row.dueDate),
     status: row.status === "paid" ? "paid" : row.status === "overdue" || dateKey(row.dueDate) < today() ? "overdue" : "pending",
   }));
-  const usdRateToman = await getTablooUsdRateToman();
+  const usdRateToman = await getIranMarketUsdRateToman();
   const coinKinds = ["full", "half", "quarter", "gram"] as const;
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
