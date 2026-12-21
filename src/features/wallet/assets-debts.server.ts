@@ -16,8 +16,8 @@ async function getIranMarketUsdRateToman(): Promise<number | null> {
   try {
     const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
     if (!response.ok) return null;
-    const payload = await response.json() as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } };
-    const data = Object.values(payload.data?.categories ?? {}).flat();
+    const payload = await response.json() as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> };
+    const data = payload.data ?? [];
     const dollar = data.find((item) => item.symbol === "USD_IRR_FREE");
     return dollar && dollar.currency === "IRT" && !dollar.stale && Number.isFinite(dollar.price) && Number(dollar.price) > 0 ? Number(dollar.price) : null;
   } catch { return null; }
