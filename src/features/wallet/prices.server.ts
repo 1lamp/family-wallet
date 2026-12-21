@@ -88,18 +88,21 @@ export async function fetchPriceSource(sourceId: string) {
   try {
     let payload: unknown;
     if (source.provider === "tabloo") {
-      const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error(`دریافت Tabloo ناموفق بود: HTTP ${response.status}`);
+      const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(`دریافت Iran Market ناموفق بود: HTTP ${response.status}`);
       payload = await response.json();
-      const data = (payload as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> }).data ?? [];
+      const marketData = (payload as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } }).data;
+      const data = Object.values(marketData?.categories ?? {}).flat();
+      if (!data.length) throw new Error("ساختار پاسخ Iran Market معتبر نیست.");
       const quote = data.find((item) => item.symbol === source.externalSymbol);
-      if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Tabloo پیدا نشد.");
+      if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Iran Market پیدا نشد.");
       let price = Number(quote.price);
       if (quote.currency === "USD") {
         const dollar = data.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
-        if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت رمزارز در Tabloo موجود نیست.");
+        if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت دلاری در Iran Market موجود نیست.");
         price *= Number(dollar.price);
       } else if (quote.currency === "IRR") price /= 10;
+      else if (quote.currency !== "IRT") throw new Error(`واحد قیمت ${quote.currency ?? "نامشخص"} پشتیبانی نمی‌شود؛ فقط IRT، IRR و USD قابل تبدیل هستند.`);
       await db.transaction(async (tx) => {
         await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
         await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));
