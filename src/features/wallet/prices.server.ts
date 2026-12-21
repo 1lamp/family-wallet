@@ -91,8 +91,7 @@ export async function fetchPriceSource(sourceId: string) {
       const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error(`دریافت Iran Market ناموفق بود: HTTP ${response.status}`);
       payload = await response.json();
-      const marketData = (payload as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } }).data;
-      const data = Object.values(marketData?.categories ?? {}).flat();
+      const data = (payload as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> }).data ?? [];
       if (!data.length) throw new Error("ساختار پاسخ Iran Market معتبر نیست.");
       const quote = data.find((item) => item.symbol === source.externalSymbol);
       if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Iran Market پیدا نشد.");
