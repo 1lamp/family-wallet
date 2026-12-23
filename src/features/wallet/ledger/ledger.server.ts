@@ -8,6 +8,7 @@ import {
   categories,
   familyMembers,
   transactions,
+  walletSettings,
 } from "@/lib/db/schema";
 
 // MySQL DATE columns may be returned as either strings or JavaScript Date objects.
@@ -29,7 +30,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
   const fromAccount = alias(accounts, "from_account");
   const toAccount = alias(accounts, "to_account");
 
-  const [accountRows, ledgerRows, recentRows, memberRows] = await Promise.all([
+  const [accountRows, ledgerRows, recentRows, memberRows, settingsRows] = await Promise.all([
     db
       .select({
         id: accounts.id,
@@ -75,6 +76,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
       .limit(100),
     db.select({ id: familyMembers.id, name: familyMembers.name }).from(familyMembers).where(eq(familyMembers.isActive, true)).orderBy(familyMembers.createdAt),
+    db.select({ key: walletSettings.key, value: walletSettings.value }).from(walletSettings),
   ]);
 
   accountRows.sort((a, b) => {
@@ -142,6 +144,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       transactionDate: dateKey(row.transactionDate),
     })),
     trend: [...trendBuckets.values()],
+    brokerageLinkedBankAccountId: settingsRows.find((setting) => setting.key === "brokerage_linked_bank_account_id")?.value ?? null,
     totals: {
       balance: mappedAccounts.reduce((sum, account) => sum + account.balance, 0),
       income: monthlyIncome,
@@ -153,7 +156,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
 
 export async function addWalletAccount(input: {
   bankName: string;
-  accountType: "bank" | "wallet";
+  accountType: "bank" | "wallet" | "cash" | "brokerage";
   initialBalance: string;
   ownerMemberId: string | null;
   cardNumber: string;
@@ -168,7 +171,7 @@ export async function addWalletAccount(input: {
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
   const accountLabel = input.accountType === "bank"
     ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : [{ wallet: "کیف پول", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
+    : ({ wallet: "کیف پول", cash: "کیف پول نقد", brokerage: "موجودی کارگزاری" }[input.accountType] + (owner?.name ? ` ${owner.name}` : ""));
   await db.insert(accounts).values({
     id,
     name: accountLabel || "حساب جدید",
@@ -190,7 +193,7 @@ export async function addWalletAccount(input: {
 
 export async function updateWalletAccount(id: string, input: {
   bankName: string;
-  accountType: "bank" | "wallet";
+  accountType: "bank" | "wallet" | "cash" | "brokerage";
   ownerMemberId: string | null;
   cardNumber: string;
   iban: string;
@@ -203,7 +206,7 @@ export async function updateWalletAccount(id: string, input: {
   if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
   const accountLabel = input.accountType === "bank"
     ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : [{ wallet: "کیف پول", bank: "حساب بانکی" }[input.accountType], owner?.name ?? ""].filter(Boolean).join(" ");
+    : ({ wallet: "کیف پول", cash: "کیف پول نقد", brokerage: "موجودی کارگزاری" }[input.accountType] + (owner?.name ? ` ${owner.name}` : ""));
   await db.update(accounts).set({
     name: accountLabel || "حساب جدید",
     bankName: input.bankName.trim() || null,
@@ -305,4 +308,11 @@ export async function getWalletAccountIdentifiers(id: string) {
     iban: decryptAccountIdentifier(account.ibanEncrypted),
     accountNumber: decryptAccountIdentifier(account.accountNumberEncrypted),
   };
+}
+
+export async function setBrokerageLinkedBankAccount(accountId: string) {
+  const [account] = await db.select({ id: accounts.id, accountType: accounts.accountType }).from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.isActive, true))).limit(1);
+  if (!account || account.accountType !== "bank") throw new Error("حساب متصل باید یک حساب بانکی فعال باشد.");
+  await db.insert(walletSettings).values({ key: "brokerage_linked_bank_account_id", value: accountId }).onDuplicateKeyUpdate({ set: { value: accountId } });
+  return { success: true };
 }
