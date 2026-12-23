@@ -39,7 +39,7 @@ export const accounts = mysqlTable("accounts", {
   ibanLast4: varchar("iban_last4", { length: 4 }),
   accountNumberLast4: varchar("account_number_last4", { length: 4 }),
   paymentPriority: int("payment_priority").notNull().default(1),
-  accountType: mysqlEnum("account_type", ["bank", "wallet"]).notNull(),
+  accountType: mysqlEnum("account_type", ["bank", "wallet", "cash", "brokerage"]).notNull(),
   initialBalance: decimal("initial_balance", {
     precision: 20,
     scale: 2,
@@ -49,6 +49,14 @@ export const accounts = mysqlTable("accounts", {
 }, (table) => [
   index("accounts_owner_priority_idx").on(table.ownerMemberId, table.paymentPriority),
 ]);
+
+
+// تنظیمات مالی خانواده
+export const walletSettings = mysqlTable("wallet_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: varchar("value", { length: 255 }),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+});
 
 // دسته‌بندی‌ها
 export const categories = mysqlTable("categories", {
