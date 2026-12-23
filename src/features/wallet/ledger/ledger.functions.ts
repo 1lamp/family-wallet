@@ -9,6 +9,7 @@ import {
   updateWalletAccount,
   getWalletSnapshot,
   getWalletAccountIdentifiers,
+  setBrokerageLinkedBankAccount,
 } from "./ledger.server";
 
 const accountFields = {
@@ -75,3 +76,7 @@ export const createLedgerTransactionFn = createServerFn({ method: "POST" })
 export const getWalletAccountIdentifiersFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => { await requireUser(); return getWalletAccountIdentifiers(data.id); });
+
+export const setBrokerageLinkedBankAccountFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ accountId: z.string().uuid() }))
+  .handler(async ({ data }) => { await requireUser(); return setBrokerageLinkedBankAccount(data.accountId); });
