@@ -43,6 +43,13 @@
       "when": 1797612000000,
       "tag": "0005_asset_types_and_account_types",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797960000000,
+      "tag": "0006_cash_and_brokerage_accounts",
+      "breakpoints": true
     }
   ]
 }
