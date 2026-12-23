@@ -42,7 +42,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
   const categoryProfit = (...types: Portfolio["assets"][number]["type"][]) => portfolio.assets.filter((item) => types.includes(item.type)).reduce((sum, item) => sum + item.unrealized, 0);
 
   const openOperation = (id: string, type: "buy"|"sell") => {
-    setInstallmentId(""); setAssetId(id); setOperation({...operation,type,quantity:"",unitPrice:"",fee:"0",accountId:accounts[0]?.id ?? "",transactionDate:today()}); setDialog("operation"); setError("");
+    setInstallmentId(""); setAssetId(id); setOperation({...operation,type,quantity:"",unitPrice:"",fee:"0",accountId:(portfolio.assets.find(a=>a.id===id)?.type==="stock" ? accounts.find(a=>a.accountType==="brokerage")?.id : accounts.find(a=>a.accountType==="bank" || a.accountType==="cash" || a.accountType==="wallet")?.id) ?? "",transactionDate:today()}); setDialog("operation"); setError("");
   };
 
   return <div className="grid gap-5">
@@ -96,7 +96,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
               <Submit busy={busy}/>
             </form>
           : <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>recordAssetOperationFn({data:{...operation,quantity:clean(operation.quantity),unitPrice:clean(operation.unitPrice),fee:clean(operation.fee),assetId}}));}}>
-              <Field label="حساب بانکی"><select className="form-input" required value={operation.accountId} onChange={e=>setOperation({...operation,accountId:e.target.value})}>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+              <Field label={portfolio.assets.find(a=>a.id===assetId)?.type==="stock" ? "موجودی کارگزاری" : "حساب تسویه"}><select className="form-input" required value={operation.accountId} onChange={e=>setOperation({...operation,accountId:e.target.value})}>{accounts.filter(a=>portfolio.assets.find(x=>x.id===assetId)?.type==="stock" ? a.accountType==="brokerage" : a.accountType!=="brokerage").map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
               <Field label="مقدار"><input className="form-input" required inputMode="decimal" value={operation.quantity} onChange={e=>setOperation({...operation,quantity:e.target.value})}/></Field>
               <Field label="قیمت هر واحد (تومان)"><input className="form-input" required inputMode="numeric" value={operation.unitPrice} onChange={e=>setOperation({...operation,unitPrice:e.target.value})}/></Field>
               <Field label="کارمزد (تومان)"><input className="form-input" inputMode="numeric" value={operation.fee} onChange={e=>setOperation({...operation,fee:e.target.value})}/></Field>
