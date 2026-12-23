@@ -257,11 +257,21 @@ export async function addLedgerTransaction(input: {
   await db.transaction(async (tx) => {
     const accountIds = [input.fromAccountId, input.toAccountId].filter((value): value is string => Boolean(value));
     const validAccounts = accountIds.length
-      ? await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.isActive, true)))
+      ? await tx.select({ id: accounts.id, accountType: accounts.accountType }).from(accounts).where(and(eq(accounts.isActive, true)))
       : [];
     const validIds = new Set(validAccounts.map((account) => account.id));
     if (accountIds.some((accountId) => !validIds.has(accountId))) {
       throw new Error("یکی از حساب‌های انتخاب‌شده فعال یا معتبر نیست.");
+    }
+    if (input.type === "transfer") {
+      const from = validAccounts.find((account) => account.id === input.fromAccountId);
+      const to = validAccounts.find((account) => account.id === input.toAccountId);
+      if (from?.accountType === "brokerage" || to?.accountType === "brokerage") {
+        const [linked] = await tx.select({ value: walletSettings.value }).from(walletSettings).where(eq(walletSettings.key, "brokerage_linked_bank_account_id")).limit(1);
+        if (!linked?.value) throw new Error("ابتدا حساب بانکی متصل به کارگزاری را در تنظیمات انتخاب کن.");
+        if (to?.accountType === "brokerage" && input.fromAccountId !== linked.value) throw new Error("واریز به کارگزاری باید از حساب بانکی متصل انجام شود.");
+        if (from?.accountType === "brokerage" && input.toAccountId !== linked.value) throw new Error("برداشت از کارگزاری باید به حساب بانکی متصل انجام شود.");
+      }
     }
 
     const performedById = input.performedById;
