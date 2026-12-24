@@ -79,6 +79,8 @@ export async function getWalletSnapshot(currentMemberId?: string) {
   ]);
 
   accountRows.sort((a, b) => {
+    if (a.accountType === "cash" && b.accountType !== "cash") return 1;
+    if (b.accountType === "cash" && a.accountType !== "cash") return -1;
     const aMine = a.ownerMemberId === currentMemberId ? 0 : 1;
     const bMine = b.ownerMemberId === currentMemberId ? 0 : 1;
     return aMine - bMine || a.paymentPriority - b.paymentPriority || a.name.localeCompare(b.name, "fa");
