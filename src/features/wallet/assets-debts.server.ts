@@ -59,6 +59,7 @@ export async function getAssetsDebtsSnapshot() {
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
     assets: [...assetsView].sort((a, b) => b.currentValue - a.currentValue),
+    operations: operationRows.map((op) => ({ ...op, quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) })).filter((op) => assetsView.some((asset) => asset.id === op.assetId && (asset.type === "stock" || asset.type === "fund"))).sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)),
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
       goldValue: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.currentValue, 0),
@@ -83,6 +84,52 @@ export async function getAssetsDebtsSnapshot() {
       receivable: debtRows.filter((d) => d.type === "receivable" && d.status === "active").reduce((s, d) => s + Number(d.remainingAmount), 0),
     },
   };
+}
+
+export async function searchTsetmcInstruments(query: string) {
+  const term = query.trim();
+  if (term.length < 2) return [];
+  const response = await fetch(`https://cdn.tsetmc.com/api/Instrument/GetInstrumentSearch/${encodeURIComponent(term)}`, { cache: "no-store", signal: AbortSignal.timeout(8000), headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error(`جست‌وجوی نماد در TSETMC ناموفق بود: HTTP ${response.status}`);
+  const payload = await response.json() as { instrumentSearch?: Array<Record<string, unknown>>; instrument?: Array<Record<string, unknown>> };
+  const rows = payload.instrumentSearch ?? payload.instrument ?? [];
+  return rows.slice(0, 15).map((row) => ({
+    insCode: String(row.insCode ?? row.inscode ?? ""),
+    symbol: String(row.lVal18AFC ?? row.symbol ?? row.instrument ?? ""),
+    name: String(row.lVal30 ?? row.name ?? row.instrumentName ?? ""),
+    market: String(row.flow ?? row.market ?? ""),
+  })).filter((row) => row.insCode && (row.symbol || row.name));
+}
+
+export async function addPortfolioInstrument(input: { type: "stock" | "fund"; name: string; symbol: string; insCode: string; fundMarket: "listed" | "unlisted" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical" }) {
+  const symbol = input.symbol.trim();
+  if (!symbol || !input.name.trim()) throw new Error("نام و نماد معتبر وارد کنید.");
+  const [existing] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.type, input.type), eq(assets.symbol, symbol), eq(assets.isActive, true))).limit(1);
+  if (existing) return { id: existing.id, existing: true };
+  const assetId = id();
+  await db.transaction(async (tx) => {
+    await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
+    if (input.type === "stock" && input.insCode) {
+      await tx.insert(priceSources).values({ id: id(), assetId, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
+    }
+  });
+  return { id: assetId, existing: false };
+}
+
+export async function refreshPortfolioQuote(assetId: string) {
+  const [source] = await db.select().from(priceSources).where(and(eq(priceSources.assetId, assetId), eq(priceSources.provider, "tsetmc"), eq(priceSources.isActive, true))).limit(1);
+  if (!source?.externalSymbol) throw new Error("منبع قیمت TSETMC برای این نماد تنظیم نشده است.");
+  const response = await fetch(`https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${encodeURIComponent(source.externalSymbol)}`, { cache: "no-store", signal: AbortSignal.timeout(8000), headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error(`دریافت قیمت TSETMC ناموفق بود: HTTP ${response.status}`);
+  const payload = await response.json() as { closingPriceInfo?: { pClosing?: number } };
+  const rialPrice = Number(payload.closingPriceInfo?.pClosing);
+  if (!Number.isFinite(rialPrice) || rialPrice <= 0) throw new Error("قیمت معتبر برای این نماد از TSETMC دریافت نشد.");
+  const price = rialPrice / 10;
+  await db.transaction(async (tx) => {
+    await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
+    await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));
+  });
+  return { success: true, price };
 }
 
 export async function createAsset(input: { name: string; symbol: string; type: "gold"|"coin"|"crypto"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string; coinKind: "full"|"half"|"quarter"|"gram"|""; fundMarket: "listed"|"unlisted"|""; priceBasis: "nav_issue"|"nav_redeem"|"nav_statistical"|"" }) {
