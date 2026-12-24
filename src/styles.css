@@ -550,3 +550,67 @@ textarea.form-input { min-height: 85px; padding: 11px; resize: vertical; }
     display: none;
   }
 }
+
+
+/* Family transaction list: search first, then type filter and softly tinted actions. */
+.transaction-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(130px, 1.5fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.transaction-search-field { min-width: 0; width: 100%; }
+.transaction-search-field input { width: 100%; }
+.transaction-filter { min-width: 0; width: 100%; max-width: none; }
+.transaction-action-income,
+.transaction-action-expense {
+  border-width: 1px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.transaction-action-income {
+  background: var(--income-soft) !important;
+  border-color: color-mix(in oklch, var(--income) 28%, var(--border)) !important;
+  color: var(--income) !important;
+}
+.transaction-action-income:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--income-soft) 72%, var(--income) 28%) !important;
+}
+.transaction-action-expense {
+  background: var(--expense-soft) !important;
+  border-color: color-mix(in oklch, var(--expense) 26%, var(--border)) !important;
+  color: var(--expense) !important;
+}
+.transaction-action-expense:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--expense-soft) 72%, var(--expense) 28%) !important;
+}
+.transaction-action-income:disabled,
+.transaction-action-expense:disabled { opacity: .55; }
+.transaction-list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 12px;
+}
+.transaction-pagination {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+@media (max-width: 760px) {
+  .transaction-toolbar {
+    grid-template-columns: minmax(0, 7fr) minmax(100px, 3fr);
+    gap: 8px;
+  }
+  .transaction-toolbar > .transaction-search-field { grid-column: 1; }
+  .transaction-toolbar > .transaction-filter { grid-column: 2; }
+  .transaction-toolbar > .transaction-action-income,
+  .transaction-toolbar > .transaction-action-expense { width: 100%; }
+  .transaction-list-footer { align-items: flex-start; }
+  .transaction-pagination { width: 100%; justify-content: space-between; }
+}
