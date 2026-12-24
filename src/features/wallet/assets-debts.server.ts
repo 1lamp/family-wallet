@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, portfolioTradeSettings, priceSources, transactions } from "@/lib/db/schema";
 
@@ -161,6 +161,11 @@ async function refreshAutomaticIranMarketPrices() {
       emami: "COIN_EMAMI_IRR", bahar: "COIN_BAHAR_IRR", half: "COIN_HALF_IRR",
       quarter: "COIN_QUARTER_IRR", gram: "COIN_GRAMI_IRR",
     };
+    const recentRows = await db.select({ assetId: assetPrices.assetId, recordedAt: assetPrices.recordedAt })
+      .from(assetPrices).where(inArray(assetPrices.assetId, managed.map((asset) => asset.id)))
+      .orderBy(desc(assetPrices.recordedAt));
+    const latestRecorded = new Map<string, number>();
+    for (const row of recentRows) if (!latestRecorded.has(row.assetId)) latestRecorded.set(row.assetId, row.recordedAt.getTime());
     const inserts: Array<{ id: string; assetId: string; price: string; recordedAt: Date }> = [];
     for (const asset of managed) {
       const symbol = asset.type === "gold"
@@ -178,6 +183,8 @@ async function refreshAutomaticIranMarketPrices() {
       } else if (quote.currency === "IRR") price /= 10;
       else if (quote.currency !== "IRT") continue;
       if (!Number.isFinite(price) || price <= 0) continue;
+      const lastRecorded = latestRecorded.get(asset.id) ?? 0;
+      if (Date.now() - lastRecorded < 15 * 60 * 1000) continue;
       inserts.push({ id: id(), assetId: asset.id, price: price.toFixed(2), recordedAt: new Date() });
     }
     if (inserts.length) await db.insert(assetPrices).values(inserts);
