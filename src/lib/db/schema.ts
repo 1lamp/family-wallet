@@ -132,9 +132,10 @@ export const assets = mysqlTable("assets", {
   name: varchar("name", { length: 150 }).notNull(),
 
   symbol: varchar("symbol", { length: 50 }),
+  externalSymbol: varchar("external_symbol", { length: 100 }),
 
   type: mysqlEnum("type", ["gold", "coin", "crypto", "fund", "stock", "currency", "other"]).notNull(),
-  coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram"]),
+  coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram", "emami", "bahar"]),
   fundMarket: mysqlEnum("fund_market", ["listed", "unlisted"]),
   fundCategory: mysqlEnum("fund_category", ["equity", "mixed", "gold_commodity", "fixed_income"]),
   priceBasis: mysqlEnum("price_basis", ["nav_issue", "nav_redeem", "nav_statistical"]),
