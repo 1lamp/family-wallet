@@ -203,7 +203,7 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
             {settingsSection === "categories" && user.role === "admin" && <CategoriesPanel/>}
             {settingsSection === "members" && user.role === "admin" && <><p className="text-xs text-muted-foreground">مدیریت اعضا و دسترسی‌های خانواده. حساب‌های بانکی و کیف پول نقدی از بخش «حساب‌ها» مدیریت می‌شوند.</p><MembersPanel/></>}
             {settingsSection === "commissions" && user.role === "admin" && <PortfolioCommissionSettings initialRates={portfolio.commissionSettings}/>}
-            {settingsSection === "prices" && <PriceSourcesPanel assets={portfolio.assets.map(a=>({id:a.id,name:a.name}))} onRefresh={refresh}/>}
+            {settingsSection === "prices" && <PriceSourcesPanel assets={portfolio.assets.map(a=>({id:a.id,name:a.name,type:a.type,purity:a.purity}))} onRefresh={refresh}/>}
           </>}
         </div>}{panel === "menu" && <nav className="mobile-menu-list" aria-label="همه بخش‌های کیف پول">{navGroups.flatMap(group => group.items).map(item => <Button key={item.label} variant={item.active ? "navigationActive" : "navigation"} className="wallet-navigation" onClick={() => openPanel(item.panel ?? null)}><item.icon strokeWidth={1.7}/><span>{item.label}</span></Button>)}</nav>}
 
