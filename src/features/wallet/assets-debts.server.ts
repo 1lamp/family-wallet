@@ -104,7 +104,7 @@ export async function getAssetsDebtsSnapshot() {
   }));
   const usdRateToman = await getTablooUsdRateToman();
   const commissionSettings = await getPortfolioTradeSettings();
-  const coinKinds = ["full", "half", "quarter", "gram"] as const;
+  const coinKinds = ["emami", "bahar", "half", "quarter", "gram"] as const;
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
     assets: [...assetsView].filter((asset) => !((asset.type === "stock" || asset.type === "fund") && asset.quantity <= 1e-8)).sort((a, b) => b.currentValue - a.currentValue),
