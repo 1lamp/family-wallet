@@ -8,7 +8,6 @@ import {
   categories,
   familyMembers,
   transactions,
-  walletSettings,
 } from "@/lib/db/schema";
 
 // MySQL DATE columns may be returned as either strings or JavaScript Date objects.
@@ -42,6 +41,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
         accountNumberLast4: accounts.accountNumberLast4,
         paymentPriority: accounts.paymentPriority,
         accountType: accounts.accountType,
+        isBrokerage: accounts.isBrokerage,
         initialBalance: accounts.initialBalance,
       })
       .from(accounts)
@@ -76,7 +76,6 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
       .limit(100),
     db.select({ id: familyMembers.id, name: familyMembers.name }).from(familyMembers).where(eq(familyMembers.isActive, true)).orderBy(familyMembers.createdAt),
-    db.select({ key: walletSettings.key, value: walletSettings.value }).from(walletSettings),
   ]);
 
   accountRows.sort((a, b) => {
@@ -144,7 +143,6 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       transactionDate: dateKey(row.transactionDate),
     })),
     trend: [...trendBuckets.values()],
-    brokerageLinkedBankAccountId: settingsRows.find((setting) => setting.key === "brokerage_linked_bank_account_id")?.value ?? null,
     totals: {
       balance: mappedAccounts.reduce((sum, account) => sum + account.balance, 0),
       income: monthlyIncome,
@@ -155,8 +153,9 @@ export async function getWalletSnapshot(currentMemberId?: string) {
 }
 
 export async function addWalletAccount(input: {
+  name: string;
   bankName: string;
-  accountType: "bank" | "wallet" | "cash" | "brokerage";
+  isBrokerage: boolean;
   initialBalance: string;
   ownerMemberId: string | null;
   cardNumber: string;
@@ -166,25 +165,23 @@ export async function addWalletAccount(input: {
 }) {
   const id = crypto.randomUUID();
   const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
-  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
+  if (!input.isBrokerage && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
-  if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را از تشخیص خودکار یا به‌صورت دستی وارد کنید.");
-  const accountLabel = input.accountType === "bank"
-    ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : ({ wallet: "کیف پول", cash: "کیف پول نقد", brokerage: "موجودی کارگزاری" }[input.accountType] + (owner?.name ? ` ${owner.name}` : ""));
+  if (!input.isBrokerage && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
   await db.insert(accounts).values({
     id,
-    name: accountLabel || "حساب جدید",
+    name: input.name.trim(),
     bankName: input.bankName.trim() || null,
     ownerMemberId: input.ownerMemberId,
     cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber),
     ibanEncrypted: encryptAccountIdentifier(input.iban),
     accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber),
-    cardLast4: normalizeDigits(input.cardNumber).replace(/\D/g, "").slice(-4) || null,
-    ibanLast4: normalizeDigits(input.iban).replace(/\s/g, "").slice(-4) || null,
-    accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\D/g, "").slice(-4) || null,
+    cardLast4: normalizeDigits(input.cardNumber).replace(/\\D/g, "").slice(-4) || null,
+    ibanLast4: normalizeDigits(input.iban).replace(/\\s/g, "").slice(-4) || null,
+    accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\\D/g, "").slice(-4) || null,
     paymentPriority: input.paymentPriority,
-    accountType: input.accountType,
+    accountType: "bank",
+    isBrokerage: input.isBrokerage,
     initialBalance: input.initialBalance,
     isActive: true,
   });
@@ -192,8 +189,9 @@ export async function addWalletAccount(input: {
 }
 
 export async function updateWalletAccount(id: string, input: {
+  name: string;
   bankName: string;
-  accountType: "bank" | "wallet" | "cash" | "brokerage";
+  isBrokerage: boolean;
   ownerMemberId: string | null;
   cardNumber: string;
   iban: string;
@@ -201,22 +199,20 @@ export async function updateWalletAccount(id: string, input: {
   paymentPriority: number;
 }) {
   const owner = input.ownerMemberId ? (await db.select({ name: familyMembers.name }).from(familyMembers).where(and(eq(familyMembers.id, input.ownerMemberId), eq(familyMembers.isActive, true))).limit(1))[0] : null;
-  if (input.accountType === "bank" && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
+  if (!input.isBrokerage && !input.ownerMemberId) throw new Error("صاحب حساب را انتخاب کنید.");
   if (input.ownerMemberId && !owner) throw new Error("صاحب حساب انتخاب‌شده معتبر یا فعال نیست.");
-  if (input.accountType === "bank" && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
-  const accountLabel = input.accountType === "bank"
-    ? [input.bankName.trim(), owner?.name ?? ""].filter(Boolean).join(" ")
-    : ({ wallet: "کیف پول", cash: "کیف پول نقد", brokerage: "موجودی کارگزاری" }[input.accountType] + (owner?.name ? ` ${owner.name}` : ""));
+  if (!input.isBrokerage && !input.bankName.trim()) throw new Error("نام بانک را وارد کنید.");
   await db.update(accounts).set({
-    name: accountLabel || "حساب جدید",
+    name: input.name.trim(),
     bankName: input.bankName.trim() || null,
     ownerMemberId: input.ownerMemberId,
-    ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: normalizeDigits(input.cardNumber).replace(/\D/g, "").slice(-4) } : {}),
-    ...(input.iban.trim() ? { ibanEncrypted: encryptAccountIdentifier(input.iban), ibanLast4: normalizeDigits(input.iban).replace(/\s/g, "").slice(-4) } : {}),
-    ...(input.accountNumber.trim() ? { accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber), accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\D/g, "").slice(-4) } : {}),
+    ...(input.cardNumber.trim() ? { cardNumberEncrypted: encryptAccountIdentifier(input.cardNumber), cardLast4: normalizeDigits(input.cardNumber).replace(/\\D/g, "").slice(-4) } : {}),
+    ...(input.iban.trim() ? { ibanEncrypted: encryptAccountIdentifier(input.iban), ibanLast4: normalizeDigits(input.iban).replace(/\\s/g, "").slice(-4) } : {}),
+    ...(input.accountNumber.trim() ? { accountNumberEncrypted: encryptAccountIdentifier(input.accountNumber), accountNumberLast4: normalizeDigits(input.accountNumber).replace(/\\D/g, "").slice(-4) } : {}),
     paymentPriority: input.paymentPriority,
-    accountType: input.accountType,
-  }).where(and(eq(accounts.id, id), eq(accounts.isActive, true)));
+    accountType: "bank",
+    isBrokerage: input.isBrokerage,
+  }).where(and(eq(accounts.id, id), eq(accounts.isActive, true), eq(accounts.accountType, "bank")));
   return { success: true };
 }
 
@@ -262,16 +258,6 @@ export async function addLedgerTransaction(input: {
     const validIds = new Set(validAccounts.map((account) => account.id));
     if (accountIds.some((accountId) => !validIds.has(accountId))) {
       throw new Error("یکی از حساب‌های انتخاب‌شده فعال یا معتبر نیست.");
-    }
-    if (input.type === "transfer") {
-      const from = validAccounts.find((account) => account.id === input.fromAccountId);
-      const to = validAccounts.find((account) => account.id === input.toAccountId);
-      if (from?.accountType === "brokerage" || to?.accountType === "brokerage") {
-        const [linked] = await tx.select({ value: walletSettings.value }).from(walletSettings).where(eq(walletSettings.key, "brokerage_linked_bank_account_id")).limit(1);
-        if (!linked?.value) throw new Error("ابتدا حساب بانکی متصل به کارگزاری را در تنظیمات انتخاب کن.");
-        if (to?.accountType === "brokerage" && input.fromAccountId !== linked.value) throw new Error("واریز به کارگزاری باید از حساب بانکی متصل انجام شود.");
-        if (from?.accountType === "brokerage" && input.toAccountId !== linked.value) throw new Error("برداشت از کارگزاری باید به حساب بانکی متصل انجام شود.");
-      }
     }
 
     const performedById = input.performedById;
@@ -320,9 +306,3 @@ export async function getWalletAccountIdentifiers(id: string) {
   };
 }
 
-export async function setBrokerageLinkedBankAccount(accountId: string) {
-  const [account] = await db.select({ id: accounts.id, accountType: accounts.accountType }).from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.isActive, true))).limit(1);
-  if (!account || account.accountType !== "bank") throw new Error("حساب متصل باید یک حساب بانکی فعال باشد.");
-  await db.insert(walletSettings).values({ key: "brokerage_linked_bank_account_id", value: accountId }).onDuplicateKeyUpdate({ set: { value: accountId } });
-  return { success: true };
-}
