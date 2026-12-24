@@ -1,17 +1,18 @@
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useState } from "react";
-import { Plus, Coins, HandCoins, Gem, Landmark, Banknote, ChartNoAxesCombined, Bitcoin, RefreshCw } from "lucide-react";
+import { Plus, Coins, HandCoins, Gem, Landmark, Banknote, ChartNoAxesCombined, Bitcoin, RefreshCw, Search, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import {
-  addDebtInstallmentFn, createAssetFn, createDebtFn, payDebtInstallmentFn,
+  addDebtInstallmentFn, addPortfolioInstrumentFn, createAssetFn, createDebtFn, payDebtInstallmentFn, searchTsetmcInstrumentsFn,
   recordAssetOperationFn, recordAssetPriceFn,
 } from "./assets-debts.functions";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 
 
 type Portfolio = Awaited<ReturnType<typeof import("./assets-debts.server").getAssetsDebtsSnapshot>>;
+type TsetmcInstrument = Awaited<ReturnType<typeof searchTsetmcInstrumentsFn>>[number];
 type Account = WalletSnapshot["accounts"][number];
 const money = (n: number | string) => toman(Number(n) || 0);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -20,7 +21,7 @@ const assetTypes = { gold: "طلا", coin: "سکه", crypto: "رمزارز", fun
 const units = { gold: "گرم", coin: "عدد", crypto: "واحد", fund: "واحد", stock: "سهم", currency: "واحد", other: "واحد" };
 
 export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { portfolio: Portfolio; accounts: Account[]; onRefresh: () => Promise<void>; section:"assets"|"debts" }) {
-  const [dialog, setDialog] = useState<"asset"|"operation"|"debt"|"installment"|"price"|null>(null);
+  const [dialog, setDialog] = useState<"asset"|"instrument"|"operation"|"debt"|"installment"|"price"|null>(null);
   const [selectedGroup, setSelectedGroup] = useState<"overview"|"gold"|"coin"|"currency"|"investment">("overview");
   const [assetId, setAssetId] = useState("");
   const [debtId, setDebtId] = useState("");
@@ -30,6 +31,11 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
   const [asset, setAsset] = useState({name:"",symbol:"",type:"gold" as keyof typeof assetTypes,unit:"گرم",purity:"",coinKind:"" as ""|"full"|"half"|"quarter"|"gram",fundMarket:"" as ""|"listed"|"unlisted",priceBasis:"nav_redeem" as "nav_issue"|"nav_redeem"|"nav_statistical"});
   const [operation, setOperation] = useState({type:"buy" as "buy"|"sell",quantity:"",unitPrice:"",fee:"0",accountId:"",transactionDate:today(),description:""});
   const [price, setPrice] = useState("");
+  const [instrumentType, setInstrumentType] = useState<"stock"|"fund">("stock");
+  const [instrumentQuery, setInstrumentQuery] = useState("");
+  const [instrumentResults, setInstrumentResults] = useState<TsetmcInstrument[]>([]);
+  const [selectedInstrument, setSelectedInstrument] = useState<TsetmcInstrument | null>(null);
+  const [fundInstrument, setFundInstrument] = useState({name:"",symbol:"",fundMarket:"listed" as "listed"|"unlisted",priceBasis:"nav_redeem" as "nav_issue"|"nav_redeem"|"nav_statistical"});
   const [debt, setDebt] = useState({title:"",type:"payable" as "payable"|"receivable",personName:"",totalAmount:"",startDate:today(),dueDate:"",description:"",firstInstallmentAmount:"0",firstInstallmentDate:""});
   const [installment, setInstallment] = useState({amount:"",dueDate:today(),description:""});
   const [payment, setPayment] = useState({accountId:"",transactionDate:today()});
@@ -41,6 +47,8 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
     finally { setBusy(false); }
   }
   const categoryProfit = (...types: Portfolio["assets"][number]["type"][]) => portfolio.assets.filter((item) => types.includes(item.type)).reduce((sum, item) => sum + item.unrealized, 0);
+
+  const searchInstruments = async () => { setBusy(true); setError(""); try { setInstrumentResults(await searchTsetmcInstrumentsFn({data:{query:instrumentQuery.trim()}})); } catch(e) { setError(e instanceof Error ? e.message : "جست‌وجوی نماد انجام نشد."); } finally { setBusy(false); } };
 
   const openOperation = (id: string, type: "buy"|"sell") => {
     setInstallmentId(""); setAssetId(id); setOperation({...operation,type,quantity:"",unitPrice:"",fee:"0",accountId:(portfolio.assets.find(a=>a.id===id)?.type==="stock" ? accounts.find(a=>a.isBrokerage)?.id : accounts.find(a=>!a.isBrokerage)?.id) ?? "",transactionDate:today()}); setDialog("operation"); setError("");
@@ -72,7 +80,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
           return <>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div><button type="button" className="text-xs text-primary mb-1" onClick={()=>setSelectedGroup("overview")}>← بازگشت به چهار گروه</button><h3 className="font-semibold">{groupTitle}</h3><p className="text-xs text-muted-foreground mt-1">{faNumber(groupAssets.length)} قلم ثبت‌شده · مجموع ارزش: {money(groupAssets.reduce((sum,a)=>sum+a.currentValue,0))} تومان</p></div>
-              <Button size="sm" onClick={()=>{setAsset({name:"",symbol:"",type:defaultType as keyof typeof assetTypes,unit:units[defaultType as keyof typeof units],purity:"",coinKind:"",fundMarket:"",priceBasis:"nav_redeem"});setError("");setDialog("asset");}}><Plus size={14}/>افزودن {selectedGroup==="gold"?"طلا":selectedGroup==="coin"?"سکه":selectedGroup==="currency"?"ارز یا رمزارز":"نماد"}</Button>
+              {selectedGroup === "investment" ? <Button size="sm" onClick={()=>{setInstrumentType("stock");setInstrumentQuery("");setInstrumentResults([]);setSelectedInstrument(null);setError("");setDialog("instrument");}}><Plus size={14}/>افزودن نماد به پرتفوی</Button> : <Button size="sm" onClick={()=>{setAsset({name:"",symbol:"",type:defaultType as keyof typeof assetTypes,unit:units[defaultType as keyof typeof units],purity:"",coinKind:"",fundMarket:"",priceBasis:"nav_redeem"});setError("");setDialog("asset");}}><Plus size={14}/>افزودن {selectedGroup==="gold"?"طلا":selectedGroup==="coin"?"سکه":"ارز یا رمزارز"}</Button>}
             </div>
             {groupAssets.length ? <div className="w-full min-w-0 overflow-x-auto"><table className="transaction-table"><thead><tr><th>قلم سرمایه‌گذاری</th><th>موجودی</th><th>میانگین خرید</th><th>قیمت روز</th><th>ارزش فعلی</th><th>سود/زیان</th><th>عملیات</th></tr></thead><tbody>{groupAssets.map(a=><tr key={a.id}><td>{a.name}<small className="block text-muted-foreground">{assetTypes[a.type as keyof typeof assetTypes]}{a.type==="gold"&&a.purity? ` · عیار ${a.purity}`:""}{a.type==="coin"&&a.coinKind? ` · ${({full:"تمام",half:"نیم",quarter:"ربع",gram:"گرمی"} as const)[a.coinKind]}`:""}{a.type==="fund"&&a.fundMarket? ` · ${a.fundMarket==="listed"?"بورسی":"غیربورسی"}`:""}{a.symbol? ` · ${a.symbol}`:""}</small></td><td>{faNumber(a.quantity)} {a.unit}</td><td>{money(a.averageCost)}</td><td><div className="flex items-center gap-2">{a.hasMarketPrice?money(a.latestPrice??0):<span className="text-muted-foreground">بهای خرید</span>}<Button type="button" size="icon" variant="ghost" className="h-7 w-7" title="ثبت یا به‌روزرسانی قیمت روز" aria-label="ثبت یا به‌روزرسانی قیمت روز" onClick={()=>{setAssetId(a.id);setPrice("");setDialog("price");}}><RefreshCw size={14}/></Button></div></td><td>{money(a.currentValue)}</td><td className={a.unrealized>=0?"text-income":"text-expense"}>{money(a.unrealized)}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>openOperation(a.id,"buy")}>خرید</Button><Button size="sm" variant="outline" disabled={a.quantity<=0} onClick={()=>openOperation(a.id,"sell")}>فروش</Button></div></td></tr>)}</tbody></table></div> : <Empty>در گروه {groupTitle} هنوز قلمی ثبت نشده است. از «افزودن» برای تعریف اولین قلم استفاده کنید.</Empty>}
           </>;
@@ -90,8 +98,23 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
     </section>}
     <Dialog open={dialog!==null} onOpenChange={v=>{if(!v)setDialog(null);}}>
       <DialogContent className="wallet-dialog" dir="rtl">
-        <DialogTitle>{dialog==="asset"?"تعریف دارایی":dialog==="operation"?(installmentId?"پرداخت قسط":operation.type==="buy"?"ثبت خرید دارایی":"ثبت فروش دارایی"):dialog==="price"?"ثبت قیمت روز":dialog==="debt"?"ثبت بدهی یا طلب":"افزودن قسط"}</DialogTitle>
+        <DialogTitle>{dialog==="instrument"?"افزودن نماد به پرتفوی":dialog==="asset"?"تعریف دارایی":dialog==="operation"?(installmentId?"پرداخت قسط":operation.type==="buy"?"ثبت خرید دارایی":"ثبت فروش دارایی"):dialog==="price"?"ثبت قیمت روز":dialog==="debt"?"ثبت بدهی یا طلب":"افزودن قسط"}</DialogTitle>
         <DialogDescription className="dialog-subtitle">مبالغ به تومان هستند. اطلاعات ثبت‌شده در دفتر مالی ذخیره می‌شوند.</DialogDescription>
+        {dialog==="instrument" && <div className="grid gap-3">
+          <Field label="نوع سرمایه‌گذاری"><select className="form-input" value={instrumentType} onChange={e=>{setInstrumentType(e.target.value as "stock"|"fund");setInstrumentResults([]);setSelectedInstrument(null);setError("");}}><option value="stock">سهام بورسی</option><option value="fund">صندوق سرمایه‌گذاری</option></select></Field>
+          {instrumentType === "stock" ? <>
+            <div className="grid gap-2"><Field label="جست‌وجوی نماد یا نام شرکت در TSETMC"><input className="form-input" value={instrumentQuery} onChange={e=>setInstrumentQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void searchInstruments();}}} placeholder="مثلاً نوری یا پتروشیمی نوری"/></Field><Button type="button" variant="outline" disabled={busy||instrumentQuery.trim().length<2} onClick={()=>void searchInstruments()}><Search size={14}/>جست‌وجو در TSETMC</Button></div>
+            {instrumentResults.length>0 && <div className="max-h-56 overflow-y-auto rounded-lg border divide-y">{instrumentResults.map((item)=><button type="button" key={item.insCode} onClick={()=>setSelectedInstrument(item)} className={`w-full p-3 text-right flex items-center justify-between gap-2 hover:bg-muted/60 ${selectedInstrument?.insCode===item.insCode?"bg-primary/10":""}`}><span><strong>{item.symbol}</strong><small className="block text-muted-foreground">{item.name}</small></span>{selectedInstrument?.insCode===item.insCode&&<Check size={16}/>}</button>)}</div>}
+            {selectedInstrument && <div className="rounded-lg border p-3 text-sm">نماد انتخاب‌شده: <strong>{selectedInstrument.symbol}</strong> · {selectedInstrument.name}</div>}
+            <Button disabled={busy||!selectedInstrument} onClick={()=>void run(()=>addPortfolioInstrumentFn({data:{type:"stock",name:selectedInstrument!.name||selectedInstrument!.symbol,symbol:selectedInstrument!.symbol,insCode:selectedInstrument!.insCode,fundMarket:"",priceBasis:"nav_redeem"}}))}>افزودن به پرتفوی</Button>
+          </> : <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>addPortfolioInstrumentFn({data:{type:"fund",name:fundInstrument.name,symbol:fundInstrument.symbol,insCode:"",fundMarket:fundInstrument.fundMarket,priceBasis:fundInstrument.priceBasis}}));}}>
+            <Field label="نام صندوق"><input className="form-input" required minLength={2} value={fundInstrument.name} onChange={e=>setFundInstrument({...fundInstrument,name:e.target.value})}/></Field>
+            <Field label="نماد صندوق"><input className="form-input" required value={fundInstrument.symbol} onChange={e=>setFundInstrument({...fundInstrument,symbol:e.target.value})}/></Field>
+            <Field label="نوع صندوق"><select className="form-input" value={fundInstrument.fundMarket} onChange={e=>setFundInstrument({...fundInstrument,fundMarket:e.target.value as "listed"|"unlisted"})}><option value="listed">بورسی</option><option value="unlisted">غیربورسی</option></select></Field>
+            <Field label="مبنای NAV"><select className="form-input" value={fundInstrument.priceBasis} onChange={e=>setFundInstrument({...fundInstrument,priceBasis:e.target.value as typeof fundInstrument.priceBasis})}><option value="nav_redeem">NAV ابطال</option><option value="nav_issue">NAV صدور</option><option value="nav_statistical">NAV آماری</option></select></Field>
+            <Submit busy={busy}/>
+          </form>}
+        </div>}
         {dialog==="asset" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(async()=>createAssetFn({data:asset}));}}>
           <Field label="نام دارایی"><input className="form-input" required minLength={2} value={asset.name} onChange={e=>setAsset({...asset,name:e.target.value})}/></Field>
           <Field label="نوع"><select className="form-input" value={asset.type} onChange={e=>setAsset({...asset,type:e.target.value as keyof typeof assetTypes,unit:units[e.target.value as keyof typeof units],coinKind:"",fundMarket:"",priceBasis:"nav_redeem"})}>{(selectedGroup==="gold"?["gold"]:selectedGroup==="coin"?["coin"]:selectedGroup==="currency"?["currency","crypto"]:["stock","fund"]).map(v=><option key={v} value={v}>{assetTypes[v as keyof typeof assetTypes]}</option>)}</select></Field>
@@ -111,11 +134,11 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
               <Field label="تاریخ"><PersianDatePicker value={payment.transactionDate} onChange={value=>setPayment({...payment,transactionDate:value})} required /></Field>
               <Submit busy={busy}/>
             </form>
-          : <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>recordAssetOperationFn({data:{...operation,quantity:clean(operation.quantity),unitPrice:clean(operation.unitPrice),fee:clean(operation.fee),assetId}}));}}>
+          : <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(()=>recordAssetOperationFn({data:{...operation,quantity:clean(operation.quantity),unitPrice:portfolio.assets.find(a=>a.id===assetId)?.type==="stock"?(Number(clean(operation.unitPrice))/10).toString():clean(operation.unitPrice),fee:clean(operation.fee),assetId}}));}}>
               <Field label={portfolio.assets.find(a=>a.id===assetId)?.type==="stock" ? "حساب کارگزاری" : "حساب تسویه"}><select className="form-input" required value={operation.accountId} onChange={e=>setOperation({...operation,accountId:e.target.value})}>{accounts.filter(a=>portfolio.assets.find(x=>x.id===assetId)?.type==="stock" ? a.isBrokerage : !a.isBrokerage).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
               <Field label="مقدار"><input className="form-input" required inputMode="decimal" value={operation.quantity} onChange={e=>setOperation({...operation,quantity:e.target.value})}/></Field>
-              <Field label="قیمت هر واحد (تومان)"><input className="form-input" required inputMode="numeric" value={operation.unitPrice} onChange={e=>setOperation({...operation,unitPrice:e.target.value})}/></Field>
-              <Field label="کارمزد (تومان)"><input className="form-input" inputMode="numeric" value={operation.fee} onChange={e=>setOperation({...operation,fee:e.target.value})}/></Field>
+              <Field label={portfolio.assets.find(a=>a.id===assetId)?.type==="stock"?"قیمت هر سهم (ریال)":"قیمت هر واحد (تومان)"}><input className="form-input" required inputMode="numeric" value={operation.unitPrice} onChange={e=>setOperation({...operation,unitPrice:e.target.value})}/></Field>
+              <Field label="کارمزد (تومان، قابل اصلاح)"><input className="form-input" inputMode="numeric" value={operation.fee} onChange={e=>setOperation({...operation,fee:e.target.value})}/></Field>
               <Field label="تاریخ"><PersianDatePicker value={operation.transactionDate} onChange={value=>setOperation({...operation,transactionDate:value})} required /></Field>
               <Field label="شرح"><input className="form-input" value={operation.description} onChange={e=>setOperation({...operation,description:e.target.value})}/></Field>
               <Submit busy={busy}/>
