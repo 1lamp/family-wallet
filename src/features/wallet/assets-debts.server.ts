@@ -174,7 +174,7 @@ async function refreshAutomaticIranMarketPrices() {
         ? Number(asset.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR"
         : asset.type === "coin"
           ? coinSymbols[asset.coinKind ?? ""] ?? ""
-          : (asset.externalSymbol ?? "").trim();
+          : (asset.externalSymbol ?? asset.symbol ?? "").trim();
       if (!symbol) continue;
       const quote = quotes.find((item) => item.symbol === symbol && !item.stale);
       if (!quote || !(Number(quote.price) > 0)) continue;
