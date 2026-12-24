@@ -57,6 +57,13 @@
       "when": 1798046400000,
       "tag": "0007_portfolio_trade_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1798132800000,
+      "tag": "0008_round_trip_commission_rates",
+      "breakpoints": true
     }
   ]
 }
