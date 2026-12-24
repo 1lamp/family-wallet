@@ -136,6 +136,7 @@ export const assets = mysqlTable("assets", {
   type: mysqlEnum("type", ["gold", "coin", "crypto", "fund", "stock", "currency", "other"]).notNull(),
   coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram"]),
   fundMarket: mysqlEnum("fund_market", ["listed", "unlisted"]),
+  fundCategory: mysqlEnum("fund_category", ["equity", "mixed", "gold_commodity", "fixed_income"]),
   priceBasis: mysqlEnum("price_basis", ["nav_issue", "nav_redeem", "nav_statistical"]),
 
   unit: varchar("unit", { length: 30 }).notNull(),
@@ -385,6 +386,11 @@ export const savingsGoals = mysqlTable("savings_goals", {
 // نرخ‌های کارمزد معاملات پرتفوی (درصد)
 export const portfolioTradeSettings = mysqlTable("portfolio_trade_settings", {
   id: varchar("id", { length: 36 }).primaryKey(),
+  stockRoundTripFeeRate: decimal("stock_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("1.2512"),
+  fundEquityRoundTripFeeRate: decimal("fund_equity_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.4695"),
+  fundMixedRoundTripFeeRate: decimal("fund_mixed_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.25375"),
+  fundGoldRoundTripFeeRate: decimal("fund_gold_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.24"),
+  fundFixedIncomeRoundTripFeeRate: decimal("fund_fixed_income_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.075"),
   stockBuyFeeRate: decimal("stock_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
   stockSellFeeRate: decimal("stock_sell_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
   fundBuyFeeRate: decimal("fund_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
