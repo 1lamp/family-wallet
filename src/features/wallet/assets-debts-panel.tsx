@@ -126,7 +126,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
           <Field label="کارمزد دستی (تومان، اختیاری)"><input className="form-input" inputMode="numeric" placeholder={faNumber(estimatedFee)} value={tradeDraft.feeOverride} onChange={e=>setTradeDraft({...tradeDraft,feeOverride:e.target.value})}/></Field>
           <Field label="تاریخ معامله"><PersianDatePicker value={tradeDraft.transactionDate} onChange={value=>setTradeDraft({...tradeDraft,transactionDate:value})} required/></Field>
           <Field label="شرح"><input className="form-input" value={tradeDraft.description} onChange={e=>setTradeDraft({...tradeDraft,description:e.target.value})}/></Field>
-          <Submit busy={busy}/>
+          <Button type="submit" disabled={busy || (tradeSide==="buy" && (!selectedTradeInstrument?.symbol || !selectedTradeInstrument?.name))}>{busy ? "در حال ثبت..." : tradeSide==="buy" ? "ثبت خرید" : "ثبت فروش"}</Button>
         </form>}
         {dialog==="asset" && <form className="grid gap-3" onSubmit={e=>{e.preventDefault();void run(async()=>createAssetFn({data:asset}));}}>
           <Field label="نام دارایی"><input className="form-input" required minLength={2} value={asset.name} onChange={e=>setAsset({...asset,name:e.target.value})}/></Field>
