@@ -20,7 +20,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 import { detectIranianBank } from "./accounts/bank-directory";
-import { AssetsDebtsPanel } from "./assets-debts-panel";\nimport { savePortfolioTradeSettingsFn } from "./assets-debts.functions";
+import { AssetsDebtsPanel } from "./assets-debts-panel";
+import { savePortfolioTradeSettingsFn } from "./assets-debts.functions";
 import { PlanningPanel } from "./planning-panel";
 import { ReportsPanel } from "./reports-panel";
 import type { getAssetsDebtsSnapshot } from "./assets-debts.server";
@@ -223,5 +224,32 @@ function TransactionTable({transactions,onOpen}:{transactions:WalletSnapshot["tr
   if (!transactions.length) return <div className="empty-state">هنوز تراکنشی ثبت نشده است. پس از ثبت اولین درآمد، هزینه یا انتقال، سوابق اینجا نمایش داده می‌شود.</div>;
   return <div className="overflow-x-auto"><table className="transaction-table"><thead><tr><th>شرح تراکنش</th><th>مبلغ (تومان)</th><th>نوع</th><th>حساب</th><th>تاریخ</th></tr></thead><tbody>{transactions.map(t=><tr key={t.id}><td><button className="transaction-description text-right" onClick={()=>onOpen(t.id)}><span className={`transaction-symbol ${t.type === "income" ? "bg-income-soft text-income" : t.type === "expense" ? "bg-expense-soft text-expense" : "bg-secondary text-secondary-foreground"}`}>{t.type === "income" ? <ArrowDownLeft/> : t.type === "expense" ? <ShoppingBag/> : <ArrowLeftRight/>}</span><span className="transaction-copy">{t.description || "بدون شرح"}<small>{t.category || "بدون دسته‌بندی"} · {t.actor || "ثبت‌کننده نامشخص"}</small></span></button></td><td><span className={`amount-number ${t.type === "income" ? "text-income" : t.type === "expense" ? "text-expense" : ""}`}>{t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}{money(t.amount)}</span></td><td><span className="transaction-type">{transactionLabels[t.type as TransactionType] ?? t.type}</span></td><td>{t.type === "transfer" ? `${t.fromAccountName ?? "—"} ← ${t.toAccountName ?? "—"}` : t.type === "income" ? t.toAccountName ?? "—" : t.fromAccountName ?? "—"}</td><td className="text-[10px] text-muted-foreground">{jalaliDate(t.transactionDate)}</td></tr>)}</tbody></table></div>;
 }
+
+function PortfolioCommissionSettings({ initialRates }: { initialRates: PortfolioSnapshot["commissionSettings"] }) {
+  const [rates, setRates] = useState({ stockBuyFeeRate: String(initialRates.stockBuyFeeRate), stockSellFeeRate: String(initialRates.stockSellFeeRate), fundBuyFeeRate: String(initialRates.fundBuyFeeRate), fundSellFeeRate: String(initialRates.fundSellFeeRate) });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setMessage(""); setError("");
+    try {
+      const result = await savePortfolioTradeSettingsFn({ data: rates });
+      setRates({ stockBuyFeeRate: String(result.stockBuyFeeRate), stockSellFeeRate: String(result.stockSellFeeRate), fundBuyFeeRate: String(result.fundBuyFeeRate), fundSellFeeRate: String(result.fundSellFeeRate) });
+      setMessage("نرخ‌های کارمزد ذخیره شد.");
+    } catch (e) { setError(e instanceof Error ? e.message : "ذخیره نرخ‌ها انجام نشد."); }
+    finally { setBusy(false); }
+  }
+  return <section className="rounded-xl border p-4 grid gap-3">
+    <div><h3 className="font-semibold">نرخ کارمزد معاملات بورسی</h3><p className="text-xs text-muted-foreground mt-1">نرخ‌ها را طبق کارمزد کارگزاری و نوع صندوق وارد کنید. واحد نرخ درصد از مبلغ ناخالص معامله است؛ مثلاً ۰٫۳۷٪ را به صورت 0.37 وارد کنید.</p></div>
+    <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <Field label="کارمزد خرید سهام (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.stockBuyFeeRate} onChange={e=>setRates({...rates,stockBuyFeeRate:e.target.value})}/></Field>
+      <Field label="کارمزد فروش سهام (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.stockSellFeeRate} onChange={e=>setRates({...rates,stockSellFeeRate:e.target.value})}/></Field>
+      <Field label="کارمزد خرید صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundBuyFeeRate} onChange={e=>setRates({...rates,fundBuyFeeRate:e.target.value})}/></Field>
+      <Field label="کارمزد فروش صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundSellFeeRate} onChange={e=>setRates({...rates,fundSellFeeRate:e.target.value})}/></Field>
+      <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : "ذخیره نرخ کارمزد"}</Button>{message&&<span className="text-sm text-income">{message}</span>}{error&&<span className="text-sm text-expense">{error}</span>}</div>
+    </form>
+  </section>;
+}
+
 function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>;
 }
