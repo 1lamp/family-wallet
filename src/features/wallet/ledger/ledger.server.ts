@@ -73,8 +73,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
       .leftJoin(toAccount, eq(transactions.toAccountId, toAccount.id))
       .leftJoin(familyMembers, eq(transactions.performedById, familyMembers.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
-      .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
-      .limit(100),
+      .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt)),
     db.select({ id: familyMembers.id, name: familyMembers.name }).from(familyMembers).where(eq(familyMembers.isActive, true)).orderBy(familyMembers.createdAt),
   ]);
 
