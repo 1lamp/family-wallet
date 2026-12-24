@@ -1,3 +1,5 @@
+ALTER TABLE accounts MODIFY account_type ENUM('bank','wallet','cash','brokerage') NOT NULL;
+--> statement-breakpoint
 ALTER TABLE accounts ADD COLUMN is_brokerage BOOLEAN NOT NULL DEFAULT FALSE;
 --> statement-breakpoint
 UPDATE accounts SET is_brokerage = TRUE WHERE account_type = 'brokerage';
