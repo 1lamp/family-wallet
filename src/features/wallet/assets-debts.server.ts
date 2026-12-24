@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, priceSources, transactions } from "@/lib/db/schema";
+import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, portfolioTradeSettings, priceSources, transactions } from "@/lib/db/schema";
 
 const dateValue = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 
@@ -58,7 +58,7 @@ export async function getAssetsDebtsSnapshot() {
   const coinKinds = ["full", "half", "quarter", "gram"] as const;
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
-    assets: [...assetsView].sort((a, b) => b.currentValue - a.currentValue),
+    assets: [...assetsView].filter((asset) => !((asset.type === "stock" || asset.type === "fund") && asset.quantity <= 1e-8)).sort((a, b) => b.currentValue - a.currentValue),
     operations: operationRows.map((op) => ({ ...op, quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) })).filter((op) => assetsView.some((asset) => asset.id === op.assetId && (asset.type === "stock" || asset.type === "fund"))).sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)),
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
@@ -120,6 +120,87 @@ export async function addPortfolioInstrument(input: { type: "stock" | "fund"; na
     }
   });
   return { id: assetId, existing: false };
+}
+
+
+export async function getPortfolioTradeSettings() {
+  const [settings] = await db.select().from(portfolioTradeSettings).where(eq(portfolioTradeSettings.id, "default")).limit(1);
+  return settings ?? { id: "default", stockBuyFeeRate: "0", stockSellFeeRate: "0", fundBuyFeeRate: "0", fundSellFeeRate: "0" };
+}
+
+export async function savePortfolioTradeSettings(input: { stockBuyFeeRate: string; stockSellFeeRate: string; fundBuyFeeRate: string; fundSellFeeRate: string }) {
+  for (const value of Object.values(input)) {
+    const rate = Number(value);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw new Error("نرخ کارمزد باید بین صفر تا ۱۰۰ درصد باشد.");
+  }
+  await db.insert(portfolioTradeSettings).values({ id: "default", ...input, updatedAt: new Date() }).onDuplicateKeyUpdate({ set: { ...input, updatedAt: new Date() } });
+  return getPortfolioTradeSettings();
+}
+
+export async function recordPortfolioTrade(input: {
+  type: "stock" | "fund"; side: "buy" | "sell"; assetId: string; name: string; symbol: string; insCode: string;
+  fundMarket: "listed" | "unlisted" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical";
+  quantity: string; unitPrice: string; feeOverride: string; accountId: string; performedById: string;
+  transactionDate: string; description: string;
+}) {
+  const quantity = Number(input.quantity);
+  const inputPrice = Number(input.unitPrice);
+  if (!(quantity > 0) || !(inputPrice > 0)) throw new Error("تعداد و قیمت باید بزرگ‌تر از صفر باشند.");
+  const unitPrice = input.type === "stock" ? inputPrice / 10 : inputPrice;
+  const settings = await getPortfolioTradeSettings();
+  const rate = Number(input.type === "stock"
+    ? (input.side === "buy" ? settings.stockBuyFeeRate : settings.stockSellFeeRate)
+    : (input.side === "buy" ? settings.fundBuyFeeRate : settings.fundSellFeeRate));
+  const gross = quantity * unitPrice;
+  const fee = input.feeOverride.trim() ? Number(input.feeOverride) : gross * rate / 100;
+  if (!Number.isFinite(fee) || fee < 0 || (input.side === "sell" && fee >= gross)) throw new Error("کارمزد واردشده معتبر نیست.");
+  const ledgerId = id(), operationId = id();
+  await db.transaction(async (tx) => {
+    let assetId = input.assetId;
+    let assetType: "stock" | "fund" = input.type;
+    if (input.side === "buy") {
+      const symbol = input.symbol.trim();
+      if (!symbol || !input.name.trim()) throw new Error("ابتدا نماد معتبر را جست‌وجو و انتخاب کنید.");
+      const [existing] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.type, input.type), eq(assets.symbol, symbol), eq(assets.isActive, true))).limit(1);
+      if (existing) assetId = existing.id;
+      else {
+        assetId = id();
+        await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
+      }
+      if (input.type === "stock" && input.insCode) {
+        const [source] = await tx.select({ id: priceSources.id }).from(priceSources).where(and(eq(priceSources.assetId, assetId), eq(priceSources.provider, "tsetmc"))).limit(1);
+        if (!source) await tx.insert(priceSources).values({ id: id(), assetId, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
+      }
+    }
+    const [asset] = await tx.select({ id: assets.id, type: assets.type }).from(assets).where(and(eq(assets.id, assetId), eq(assets.isActive, true))).limit(1);
+    const [account] = await tx.select({ id: accounts.id, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
+    if (!asset || asset.type !== assetType || !account) throw new Error("نماد یا حساب تسویه معتبر نیست.");
+    if (input.type === "stock" && !account.isBrokerage) throw new Error("معاملات سهام فقط از حساب کارگزاری تسویه می‌شوند.");
+    if (input.type === "fund" && account.isBrokerage) throw new Error("صندوق باید از حساب غیرکارگزاری تسویه شود.");
+    const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, assetId)).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt));
+    let owned = 0, basis = 0;
+    for (const op of history) {
+      const q = Number(op.quantity), cost = q * Number(op.unitPrice), oldFee = Number(op.fee);
+      if (op.type === "buy") { owned += q; basis += cost + oldFee; }
+      else if (owned > 0) { const average = basis / owned; basis -= average * q; owned -= q; }
+    }
+    if (input.side === "sell" && quantity > owned + 1e-8) throw new Error("فروش بیشتر از موجودی مجاز نیست.");
+    const amount = (gross + (input.side === "buy" ? fee : -fee)).toFixed(2);
+    await tx.insert(transactions).values({
+      id: ledgerId, type: input.side === "buy" ? "asset_buy" : "asset_sell",
+      amount, fromAccountId: input.side === "buy" ? input.accountId : null,
+      toAccountId: input.side === "sell" ? input.accountId : null,
+      performedById: input.performedById,
+      description: input.description.trim() || `${input.side === "buy" ? "خرید" : "فروش"} ${assetType === "stock" ? "سهام" : "صندوق"}: ${input.symbol || input.name}`,
+      transactionDate: dateValue(input.transactionDate),
+    });
+    await tx.insert(assetTransactions).values({
+      id: operationId, assetId, type: input.side, quantity: input.quantity, unitPrice: unitPrice.toFixed(2), fee: fee.toFixed(2),
+      ledgerTransactionId: ledgerId, performedById: input.performedById,
+      transactionDate: dateValue(input.transactionDate), description: input.description.trim() || null,
+    });
+  });
+  return { id: operationId, fee: fee.toFixed(2), feeRate: rate, unitPrice: unitPrice.toFixed(2) };
 }
 
 export async function refreshPortfolioQuote(assetId: string) {
