@@ -95,8 +95,12 @@ export async function fetchPriceSource(sourceId: string) {
       const categories = marketData?.categories;
       if (!categories || typeof categories !== "object" || Array.isArray(categories)) throw new Error("ساختار پاسخ Iran Market معتبر نیست؛ انتظار data.categories می‌رفت.");
       const data = Object.values(categories).flat().filter((item) => item && typeof item === "object");
-      const quote = data.find((item) => item.symbol === source.externalSymbol);
-      if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Iran Market پیدا نشد.");
+      const requestedSymbol = source.externalSymbol.trim();
+      const normalizedSymbol = requestedSymbol === "COIN_QUARTER-IRR" ? "COIN_QUARTER_IRR" : requestedSymbol;
+      const quote = data.find((item) => item.symbol === normalizedSymbol);
+      if (!quote) throw new Error(`نماد ${requestedSymbol} در داده‌های فعلی Iran Market وجود ندارد. شناسه صحیح ربع‌سکه COIN_QUARTER_IRR است.`);
+      if (quote.stale) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market قدیمی است؛ آخرین زمان ثبت: ${quote.timestamp_tehran ?? quote.timestamp ?? "نامشخص"}.`);
+      if (!(Number(quote.price) > 0)) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market معتبر نیست.`);
       let price = Number(quote.price);
       if (quote.currency === "USD") {
         const dollar = data.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
