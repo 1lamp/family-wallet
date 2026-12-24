@@ -95,13 +95,24 @@ export async function fetchPriceSource(sourceId: string) {
       const categories = marketData?.categories;
       if (!categories || typeof categories !== "object" || Array.isArray(categories)) throw new Error("ساختار پاسخ Iran Market معتبر نیست؛ انتظار data.categories می‌رفت.");
       const data = Object.values(categories).flat().filter((item) => item && typeof item === "object");
+      const [linkedAsset] = await db.select({ type: assets.type, purity: assets.purity })
+        .from(assets).where(eq(assets.id, assetId)).limit(1);
       const requestedSymbol = source.externalSymbol.trim();
-      const normalizedSymbol = requestedSymbol === "COIN_QUARTER-IRR" ? "COIN_QUARTER_IRR" : requestedSymbol;
+      const purity = Number(linkedAsset?.purity);
+      const isGold = linkedAsset?.type === "gold";
+      const normalizedSymbol = isGold
+        ? purity === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR"
+        : requestedSymbol === "COIN_QUARTER-IRR" ? "COIN_QUARTER_IRR" : requestedSymbol;
       const quote = data.find((item) => item.symbol === normalizedSymbol);
-      if (!quote) throw new Error(`نماد ${requestedSymbol} در داده‌های فعلی Iran Market وجود ندارد. شناسه صحیح ربع‌سکه COIN_QUARTER_IRR است.`);
+      if (!quote) throw new Error(isGold
+        ? `قیمت مرجع طلای عیار ${purity || "نامشخص"} از Iran Market پیدا نشد؛ نماد مرجع ${normalizedSymbol} است.`
+        : `نماد ${requestedSymbol} در داده‌های فعلی Iran Market وجود ندارد. شناسه صحیح ربع‌سکه COIN_QUARTER_IRR است.`);
       if (quote.stale) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market قدیمی است؛ آخرین زمان ثبت: ${quote.timestamp_tehran ?? quote.timestamp ?? "نامشخص"}.`);
       if (!(Number(quote.price) > 0)) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market معتبر نیست.`);
       let price = Number(quote.price);
+      // قیمت‌های مرجع ۱۸ و ۲۴ عیار به‌صورت مستقیم استفاده می‌شوند؛
+      // عیارهای دیگر بر مبنای قیمت هر گرم طلای ۲۴ عیار ارزش‌گذاری می‌شوند.
+      if (isGold && purity > 0 && purity !== 18 && purity !== 24) price *= purity / 24;
       if (quote.currency === "USD") {
         const dollar = data.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
         if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت دلاری در Iran Market موجود نیست.");
