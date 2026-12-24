@@ -33,7 +33,8 @@ export const recordPortfolioTradeFn = createServerFn({ method: "POST" }).inputVa
   quantity: z.string().regex(/^\\d+(\\.\\d{1,8})?$/), unitPrice: z.string().regex(/^\\d+(\\.\\d{1,2})?$/),
   feeOverride: z.string().default(""), accountId: z.string().uuid(), transactionDate: date, description: z.string().max(500).default(""),
 })).handler(async ({ data }) => { const user = await requireUser(); return recordPortfolioTrade({ ...data, performedById: user.id }); });
-\nexport const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z.object({
+
+export const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   name: z.string().trim().min(2).max(150), symbol: z.string().max(50).default(""),
   type: z.enum(["gold","coin","crypto","fund","stock","currency","other"]), unit: z.string().trim().min(1).max(30), purity: z.string().default(""),
   coinKind: z.enum(["full","half","quarter","gram"]).or(z.literal("")).default(""),
