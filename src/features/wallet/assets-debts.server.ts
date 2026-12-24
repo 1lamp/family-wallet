@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, transactions } from "@/lib/db/schema";
+import { accounts, assetPrices, assetTransactions, assets, debtInstallments, debts, priceSources, transactions } from "@/lib/db/schema";
 
 const dateValue = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
 
@@ -105,7 +105,13 @@ export async function addPortfolioInstrument(input: { type: "stock" | "fund"; na
   const symbol = input.symbol.trim();
   if (!symbol || !input.name.trim()) throw new Error("نام و نماد معتبر وارد کنید.");
   const [existing] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.type, input.type), eq(assets.symbol, symbol), eq(assets.isActive, true))).limit(1);
-  if (existing) return { id: existing.id, existing: true };
+  if (existing) {
+    if (input.type === "stock" && input.insCode) {
+      const [source] = await db.select({ id: priceSources.id }).from(priceSources).where(and(eq(priceSources.assetId, existing.id), eq(priceSources.provider, "tsetmc"))).limit(1);
+      if (!source) await db.insert(priceSources).values({ id: id(), assetId: existing.id, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
+    }
+    return { id: existing.id, existing: true };
+  }
   const assetId = id();
   await db.transaction(async (tx) => {
     await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
