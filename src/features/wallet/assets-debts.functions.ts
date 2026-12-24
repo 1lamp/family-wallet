@@ -9,10 +9,10 @@ export const searchTsetmcInstrumentsFn = createServerFn({ method: "GET" }).input
 export const refreshPortfolioQuoteFn = createServerFn({ method: "POST" }).inputValidator(z.object({ assetId: z.string().uuid() })).handler(async ({ data }) => { await requireUser(); return refreshPortfolioQuote(data.assetId); });
 
 const commissionSettingsSchema = z.object({
-  stockBuyFeeRate: z.string().regex(/^\\d{1,3}(\\.\\d{1,6})?$/),
-  stockSellFeeRate: z.string().regex(/^\\d{1,3}(\\.\\d{1,6})?$/),
-  fundBuyFeeRate: z.string().regex(/^\\d{1,3}(\\.\\d{1,6})?$/),
-  fundSellFeeRate: z.string().regex(/^\\d{1,3}(\\.\\d{1,6})?$/),
+  stockBuyFeeRate: z.string().regex(/^\d{1,3}(\.\d{1,6})?$/),
+  stockSellFeeRate: z.string().regex(/^\d{1,3}(\.\d{1,6})?$/),
+  fundBuyFeeRate: z.string().regex(/^\d{1,3}(\.\d{1,6})?$/),
+  fundSellFeeRate: z.string().regex(/^\d{1,3}(\.\d{1,6})?$/),
 });
 export const getPortfolioTradeSettingsFn = createServerFn({ method: "GET" }).handler(async () => { await requireUser(); return getPortfolioTradeSettings(); });
 export const savePortfolioTradeSettingsFn = createServerFn({ method: "POST" }).inputValidator(commissionSettingsSchema).handler(async ({ data }) => {
@@ -25,7 +25,7 @@ export const recordPortfolioTradeFn = createServerFn({ method: "POST" }).inputVa
   name: z.string().max(150).default(""), symbol: z.string().max(50).default(""), insCode: z.string().max(80).default(""),
   fundMarket: z.enum(["listed","unlisted"]).or(z.literal("")).default(""),
   priceBasis: z.enum(["nav_issue","nav_redeem","nav_statistical"]).default("nav_redeem"),
-  quantity: z.string().regex(/^\\d+(\\.\\d{1,8})?$/), unitPrice: z.string().regex(/^\\d+(\\.\\d{1,2})?$/),
+  quantity: z.string().regex(/^\d+(\.\d{1,8})?$/), unitPrice: z.string().regex(/^\d+(\.\d{1,2})?$/),
   feeOverride: z.string().default(""), accountId: z.string().uuid(), transactionDate: date, description: z.string().max(500).default(""),
 })).handler(async ({ data }) => { const user = await requireUser(); return recordPortfolioTrade({ ...data, performedById: user.id }); });
 
