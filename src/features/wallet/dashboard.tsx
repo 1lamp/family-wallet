@@ -242,27 +242,43 @@ function TransactionTable({transactions,onOpen}:{transactions:WalletSnapshot["tr
 }
 
 function PortfolioCommissionSettings({ initialRates }: { initialRates: PortfolioSnapshot["commissionSettings"] }) {
-  const [rates, setRates] = useState({ stockBuyFeeRate: String(initialRates.stockBuyFeeRate), stockSellFeeRate: String(initialRates.stockSellFeeRate), fundBuyFeeRate: String(initialRates.fundBuyFeeRate), fundSellFeeRate: String(initialRates.fundSellFeeRate) });
+  const [rates, setRates] = useState({
+    stockRoundTripFeeRate: String(initialRates.stockRoundTripFeeRate),
+    fundEquityRoundTripFeeRate: String(initialRates.fundEquityRoundTripFeeRate),
+    fundMixedRoundTripFeeRate: String(initialRates.fundMixedRoundTripFeeRate),
+    fundGoldRoundTripFeeRate: String(initialRates.fundGoldRoundTripFeeRate),
+    fundFixedIncomeRoundTripFeeRate: String(initialRates.fundFixedIncomeRoundTripFeeRate),
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMessage(""); setError("");
     try {
-      const normalized = { stockBuyFeeRate: toEnglishDigits(rates.stockBuyFeeRate), stockSellFeeRate: toEnglishDigits(rates.stockSellFeeRate), fundBuyFeeRate: toEnglishDigits(rates.fundBuyFeeRate), fundSellFeeRate: toEnglishDigits(rates.fundSellFeeRate) };
+      const normalized = Object.fromEntries(Object.entries(rates).map(([key, value]) => [key, toEnglishDigits(value)])) as typeof rates;
       const result = await savePortfolioTradeSettingsFn({ data: normalized });
-      setRates({ stockBuyFeeRate: String(result.stockBuyFeeRate), stockSellFeeRate: String(result.stockSellFeeRate), fundBuyFeeRate: String(result.fundBuyFeeRate), fundSellFeeRate: String(result.fundSellFeeRate) });
+      setRates({
+        stockRoundTripFeeRate: String(result.stockRoundTripFeeRate),
+        fundEquityRoundTripFeeRate: String(result.fundEquityRoundTripFeeRate),
+        fundMixedRoundTripFeeRate: String(result.fundMixedRoundTripFeeRate),
+        fundGoldRoundTripFeeRate: String(result.fundGoldRoundTripFeeRate),
+        fundFixedIncomeRoundTripFeeRate: String(result.fundFixedIncomeRoundTripFeeRate),
+      });
       setMessage("نرخ‌های کارمزد ذخیره شد.");
     } catch (e) { setError(e instanceof Error ? e.message : "ذخیره نرخ‌ها انجام نشد."); }
     finally { setBusy(false); }
   }
+  const rateField = (key: keyof typeof rates, label: string) => <Field label={label}>
+    <input className="form-input" required type="text" inputMode="decimal" value={rates[key]} onChange={e=>setRates({...rates,[key]:e.target.value})}/>
+  </Field>;
   return <section className="rounded-xl border p-4 grid gap-3">
-    <div><h3 className="font-semibold">نرخ کارمزد معاملات بورسی</h3><p className="text-xs text-muted-foreground mt-1">نرخ‌ها را طبق کارمزد کارگزاری و نوع صندوق وارد کنید. واحد نرخ درصد از مبلغ ناخالص معامله است؛ مثلاً ۰٫۳۷٪ را به صورت 0.37 وارد کنید.</p></div>
+    <div><h3 className="font-semibold">نرخ کل کارمزد رفت‌وبرگشت معاملات</h3><p className="text-xs text-muted-foreground mt-1">این نرخ مجموع کارمزد خرید و فروش است. کل آن هنگام خرید به بهای تمام‌شده اضافه و از همان ابتدا در سود و زیان لحاظ می‌شود؛ هنگام فروش دوباره کسر نمی‌شود. مقادیر بر اساس درصد هستند.</p></div>
     <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Field label="کارمزد خرید سهام (درصد)"><input className="form-input" required type="text" inputMode="decimal" value={rates.stockBuyFeeRate} onChange={e=>setRates({...rates,stockBuyFeeRate:e.target.value})}/></Field>
-      <Field label="کارمزد فروش سهام (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.stockSellFeeRate} onChange={e=>setRates({...rates,stockSellFeeRate:e.target.value})}/></Field>
-      <Field label="کارمزد خرید صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundBuyFeeRate} onChange={e=>setRates({...rates,fundBuyFeeRate:e.target.value})}/></Field>
-      <Field label="کارمزد فروش صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundSellFeeRate} onChange={e=>setRates({...rates,fundSellFeeRate:e.target.value})}/></Field>
+      {rateField("stockRoundTripFeeRate","سهام · مجموع خرید و فروش (%)")}
+      {rateField("fundEquityRoundTripFeeRate","صندوق ETF سهامی (%)")}
+      {rateField("fundMixedRoundTripFeeRate","صندوق ETF مختلط (%)")}
+      {rateField("fundGoldRoundTripFeeRate","صندوق طلا و کالایی (%)")}
+      {rateField("fundFixedIncomeRoundTripFeeRate","صندوق درآمد ثابت (%)")}
       <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : "ذخیره نرخ کارمزد"}</Button>{message&&<span className="text-sm text-income">{message}</span>}{error&&<span className="text-sm text-expense">{error}</span>}</div>
     </form>
   </section>;
