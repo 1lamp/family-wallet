@@ -1,5 +1,5 @@
 export const faNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
-export const toman = (value: number) => faNumber(value);
+export const toman = (value: number) => faNumber(Math.round(value));
 export const jalaliDate = (value: string | Date | null | undefined) => {
   if (value == null || value === "") return "—";
   if (value instanceof Date && Number.isNaN(value.getTime())) return "—";
