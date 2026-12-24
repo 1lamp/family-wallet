@@ -231,7 +231,7 @@ export async function refreshPortfolioQuote(assetId: string) {
 
 export async function createAsset(input: { name: string; symbol: string; type: "gold"|"coin"|"crypto"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string; coinKind: "full"|"half"|"quarter"|"gram"|""; fundMarket: "listed"|"unlisted"|""; priceBasis: "nav_issue"|"nav_redeem"|"nav_statistical"|"" }) {
   const assetId = id();
-  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.symbol.trim() || null, type: input.type, unit: input.unit.trim(), purity: input.purity ? input.purity : null, coinKind: input.type === "coin" && input.coinKind ? input.coinKind : null, fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" && input.priceBasis ? input.priceBasis : null, isActive: true });
+  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.type === "gold" ? input.name.trim() : input.symbol.trim() || null, type: input.type, unit: input.type === "gold" ? "گرم" : input.unit.trim(), purity: input.type === "gold" ? input.purity : input.purity ? input.purity : null, coinKind: input.type === "coin" && input.coinKind ? input.coinKind : null, fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" && input.priceBasis ? input.priceBasis : null, isActive: true });
   return { id: assetId };
 }
 
