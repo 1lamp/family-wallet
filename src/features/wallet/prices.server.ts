@@ -41,7 +41,7 @@ async function assertPublicDestination(hostname: string): Promise<void> {
 
 export async function listPriceSources() {
   const rows = await db.select({
-    id: priceSources.id, assetId: priceSources.assetId, assetName: assets.name,
+    id: priceSources.id, assetId: priceSources.assetId, assetName: assets.name, assetType: assets.type,
     name: priceSources.name, url: priceSources.url, jsonPath: priceSources.jsonPath, provider: priceSources.provider, externalSymbol: priceSources.externalSymbol,
     isActive: priceSources.isActive, lastFetchedAt: priceSources.lastFetchedAt,
     lastError: priceSources.lastError,
