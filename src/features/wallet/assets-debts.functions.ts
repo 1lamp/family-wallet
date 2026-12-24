@@ -32,12 +32,12 @@ export const recordPortfolioTradeFn = createServerFn({ method: "POST" }).inputVa
 })).handler(async ({ data }) => { const user = await requireUser(); return recordPortfolioTrade({ ...data, performedById: user.id }); });
 
 export const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z.object({
-  name: z.string().trim().min(2).max(150), symbol: z.string().max(50).default(""),
+  name: z.string().trim().min(2).max(150), symbol: z.string().max(50).default(""), externalSymbol: z.string().max(100).default(""),
   type: z.enum(["gold","coin","crypto","fund","stock","currency","other"]), unit: z.string().trim().min(1).max(30), purity: z.string().default(""),
-  coinKind: z.enum(["full","half","quarter","gram"]).or(z.literal("")).default(""),
+  coinKind: z.enum(["full","half","quarter","gram","emami","bahar"]).or(z.literal("")).default(""),
   fundMarket: z.enum(["listed","unlisted"]).or(z.literal("")).default(""),
   priceBasis: z.enum(["nav_issue","nav_redeem","nav_statistical"]).or(z.literal("")).default("nav_redeem"),
-}).superRefine((data, ctx) => { if (data.type === "gold" && (!data.purity.trim() || !Number.isFinite(Number(data.purity)) || Number(data.purity) <= 0 || Number(data.purity) > 24)) ctx.addIssue({ code: "custom", path: ["purity"], message: "عیار طلا اجباری و باید عددی بین ۰ تا ۲۴ باشد." }); })).handler(async ({data}) => { await requireUser(); return createAsset(data); });
+}).superRefine((data, ctx) => { if (data.type === "gold" && (!data.purity.trim() || !Number.isFinite(Number(data.purity)) || ![18, 24].includes(Number(data.purity)))) ctx.addIssue({ code: "custom", path: ["purity"], message: "عیار طلا فقط می‌تواند ۱۸ یا ۲۴ باشد." }); })).handler(async ({data}) => { await requireUser(); return createAsset(data); });
 export const recordAssetOperationFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   assetId: z.string().uuid(), type: z.enum(["buy","sell"]), quantity: z.string().regex(/^\d+(\.\d{1,8})?$/),
   unitPrice: z.string().regex(/^\d+(\.\d{1,2})?$/), fee: z.string().regex(/^\d+(\.\d{1,2})?$/).default("0"),
