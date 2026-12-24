@@ -217,9 +217,10 @@ export async function updateWalletAccount(id: string, input: {
 }
 
 export async function archiveWalletAccount(id: string) {
-  const [account] = await db.select({ initialBalance: accounts.initialBalance })
+  const [account] = await db.select({ initialBalance: accounts.initialBalance, accountType: accounts.accountType, name: accounts.name })
     .from(accounts).where(eq(accounts.id, id)).limit(1);
   if (!account) throw new Error("حساب پیدا نشد.");
+  if (account.accountType === "cash" && account.name === "کیف پول نقدی") throw new Error("کیف پول نقدی پیش‌فرض قابل غیرفعال‌سازی نیست.");
   const rows = await db.select({
     type: transactions.type,
     amount: transactions.amount,
