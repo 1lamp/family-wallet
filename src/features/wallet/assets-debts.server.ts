@@ -103,42 +103,6 @@ export async function searchTsetmcInstruments(query: string) {
   })).filter((row) => row.insCode && (row.symbol || row.name));
 }
 
-export async function addPortfolioInstrument(input: { type: "stock" | "fund"; name: string; symbol: string; insCode: string; fundMarket: "listed" | "unlisted" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical" }) {
-  const symbol = input.symbol.trim();
-  if (!symbol || !input.name.trim()) throw new Error("نام و نماد معتبر وارد کنید.");
-  const [existing] = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.type, input.type), eq(assets.symbol, symbol), eq(assets.isActive, true))).limit(1);
-  if (existing) {
-    if (input.type === "stock" && input.insCode) {
-      const [source] = await db.select({ id: priceSources.id }).from(priceSources).where(and(eq(priceSources.assetId, existing.id), eq(priceSources.provider, "tsetmc"))).limit(1);
-      if (!source) await db.insert(priceSources).values({ id: id(), assetId: existing.id, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
-    }
-    return { id: existing.id, existing: true };
-  }
-  const assetId = id();
-  await db.transaction(async (tx) => {
-    await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
-    if (input.type === "stock" && input.insCode) {
-      await tx.insert(priceSources).values({ id: id(), assetId, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
-    }
-  });
-  return { id: assetId, existing: false };
-}
-
-
-export async function getPortfolioTradeSettings() {
-  const [settings] = await db.select().from(portfolioTradeSettings).where(eq(portfolioTradeSettings.id, "default")).limit(1);
-  return settings ?? { id: "default", stockBuyFeeRate: "0", stockSellFeeRate: "0", fundBuyFeeRate: "0", fundSellFeeRate: "0" };
-}
-
-export async function savePortfolioTradeSettings(input: { stockBuyFeeRate: string; stockSellFeeRate: string; fundBuyFeeRate: string; fundSellFeeRate: string }) {
-  for (const value of Object.values(input)) {
-    const rate = Number(value);
-    if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw new Error("نرخ کارمزد باید بین صفر تا ۱۰۰ درصد باشد.");
-  }
-  await db.insert(portfolioTradeSettings).values({ id: "default", ...input, updatedAt: new Date() }).onDuplicateKeyUpdate({ set: { ...input, updatedAt: new Date() } });
-  return getPortfolioTradeSettings();
-}
-
 export async function recordPortfolioTrade(input: {
   type: "stock" | "fund"; side: "buy" | "sell"; assetId: string; name: string; symbol: string; insCode: string;
   fundMarket: "listed" | "unlisted" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical";
