@@ -64,6 +64,13 @@
       "when": 1798132800000,
       "tag": "0008_round_trip_commission_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1798219200000,
+      "tag": "0009_automatic_market_quotes_and_fixed_coins",
+      "breakpoints": true
     }
   ]
 }
