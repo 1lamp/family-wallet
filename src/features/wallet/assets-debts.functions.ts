@@ -1,16 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/features/auth/auth.server";
-import { addDebtInstallment, addPortfolioInstrument, createAsset, createDebt, getAssetsDebtsSnapshot, getPortfolioTradeSettings, payDebtInstallment, recordAssetOperation, recordAssetPrice, recordPortfolioTrade, refreshPortfolioQuote, savePortfolioTradeSettings, searchTsetmcInstruments } from "./assets-debts.server";
+import { addDebtInstallment, createAsset, createDebt, getAssetsDebtsSnapshot, getPortfolioTradeSettings, payDebtInstallment, recordAssetOperation, recordAssetPrice, recordPortfolioTrade, refreshPortfolioQuote, savePortfolioTradeSettings, searchTsetmcInstruments } from "./assets-debts.server";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const getAssetsDebtsSnapshotFn = createServerFn({ method: "GET" }).handler(async () => { await requireUser(); return getAssetsDebtsSnapshot(); });
 export const searchTsetmcInstrumentsFn = createServerFn({ method: "GET" }).inputValidator(z.object({ query: z.string().trim().min(2).max(80) })).handler(async ({ data }) => { await requireUser(); return searchTsetmcInstruments(data.query); });
-export const addPortfolioInstrumentFn = createServerFn({ method: "POST" }).inputValidator(z.object({
-  type: z.enum(["stock","fund"]), name: z.string().trim().min(2).max(150), symbol: z.string().trim().min(1).max(50),
-  insCode: z.string().max(80).default(""), fundMarket: z.enum(["listed","unlisted"]).or(z.literal("")).default(""),
-  priceBasis: z.enum(["nav_issue","nav_redeem","nav_statistical"]).default("nav_redeem"),
-})).handler(async ({ data }) => { await requireUser(); return addPortfolioInstrument(data); });
 export const refreshPortfolioQuoteFn = createServerFn({ method: "POST" }).inputValidator(z.object({ assetId: z.string().uuid() })).handler(async ({ data }) => { await requireUser(); return refreshPortfolioQuote(data.assetId); });
 
 const commissionSettingsSchema = z.object({
