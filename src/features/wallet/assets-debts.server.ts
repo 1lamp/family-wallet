@@ -63,8 +63,10 @@ async function getTablooUsdRateToman(): Promise<number | null> {
   try {
     const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
     if (!response.ok) return null;
-    const payload = await response.json() as { data?: { categories?: { currency?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> } } };
-    const dollar = payload.data?.categories?.currency?.find((item) => item.symbol === "USD_IRR_FREE");
+    const payload = await response.json() as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } };
+    const categories = payload.data?.categories;
+    if (!categories || typeof categories !== "object" || Array.isArray(categories)) return null;
+    const dollar = Object.values(categories).flat().find((item) => item.symbol === "USD_IRR_FREE");
     return dollar && dollar.currency === "IRT" && !dollar.stale && Number.isFinite(dollar.price) && Number(dollar.price) > 0 ? Number(dollar.price) : null;
   } catch { return null; }
 }
