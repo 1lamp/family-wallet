@@ -233,7 +233,7 @@ function PortfolioCommissionSettings({ initialRates }: { initialRates: Portfolio
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMessage(""); setError("");
     try {
-      const result = await savePortfolioTradeSettingsFn({ data: rates });
+      const normalized = { stockBuyFeeRate: toEnglishDigits(rates.stockBuyFeeRate), stockSellFeeRate: toEnglishDigits(rates.stockSellFeeRate), fundBuyFeeRate: toEnglishDigits(rates.fundBuyFeeRate), fundSellFeeRate: toEnglishDigits(rates.fundSellFeeRate) };\n      const result = await savePortfolioTradeSettingsFn({ data: normalized });
       setRates({ stockBuyFeeRate: String(result.stockBuyFeeRate), stockSellFeeRate: String(result.stockSellFeeRate), fundBuyFeeRate: String(result.fundBuyFeeRate), fundSellFeeRate: String(result.fundSellFeeRate) });
       setMessage("نرخ‌های کارمزد ذخیره شد.");
     } catch (e) { setError(e instanceof Error ? e.message : "ذخیره نرخ‌ها انجام نشد."); }
@@ -242,7 +242,7 @@ function PortfolioCommissionSettings({ initialRates }: { initialRates: Portfolio
   return <section className="rounded-xl border p-4 grid gap-3">
     <div><h3 className="font-semibold">نرخ کارمزد معاملات بورسی</h3><p className="text-xs text-muted-foreground mt-1">نرخ‌ها را طبق کارمزد کارگزاری و نوع صندوق وارد کنید. واحد نرخ درصد از مبلغ ناخالص معامله است؛ مثلاً ۰٫۳۷٪ را به صورت 0.37 وارد کنید.</p></div>
     <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Field label="کارمزد خرید سهام (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.stockBuyFeeRate} onChange={e=>setRates({...rates,stockBuyFeeRate:e.target.value})}/></Field>
+      <Field label="کارمزد خرید سهام (درصد)"><input className="form-input" required type="text" inputMode="decimal" value={rates.stockBuyFeeRate} onChange={e=>setRates({...rates,stockBuyFeeRate:e.target.value})}/></Field>
       <Field label="کارمزد فروش سهام (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.stockSellFeeRate} onChange={e=>setRates({...rates,stockSellFeeRate:e.target.value})}/></Field>
       <Field label="کارمزد خرید صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundBuyFeeRate} onChange={e=>setRates({...rates,fundBuyFeeRate:e.target.value})}/></Field>
       <Field label="کارمزد فروش صندوق (درصد)"><input className="form-input" required type="number" min="0" max="100" step="0.000001" value={rates.fundSellFeeRate} onChange={e=>setRates({...rates,fundSellFeeRate:e.target.value})}/></Field>
