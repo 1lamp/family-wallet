@@ -15,7 +15,9 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
   const [provider, setProvider] = useState<"custom"|"tabloo"|"tsetmc">("tabloo");
   const [externalSymbol, setExternalSymbol] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);\n  const selectedAsset = assets.find((asset) => asset.id === assetId);\n  const goldMarketSymbol = Number(selectedAsset?.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR";\n  const usesPurityPrice = selectedAsset?.type === "gold" && provider === "tabloo";
+  const [busy, setBusy] = useState(false);
+  const selectedAsset = assets.find((asset) => asset.id === assetId);\n  const goldMarketSymbol = Number(selectedAsset?.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR";
+  const usesPurityPrice = selectedAsset?.type === "gold" && provider === "tabloo";
 
   useEffect(() => {
     if (!assetId && assets[0]?.id) setAssetId(assets[0].id);
