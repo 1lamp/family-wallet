@@ -29,7 +29,7 @@ export async function getWalletSnapshot(currentMemberId?: string) {
   const fromAccount = alias(accounts, "from_account");
   const toAccount = alias(accounts, "to_account");
 
-  const [accountRows, ledgerRows, recentRows, memberRows, settingsRows] = await Promise.all([
+  const [accountRows, ledgerRows, recentRows, memberRows] = await Promise.all([
     db
       .select({
         id: accounts.id,
