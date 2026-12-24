@@ -233,7 +233,8 @@ function PortfolioCommissionSettings({ initialRates }: { initialRates: Portfolio
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMessage(""); setError("");
     try {
-      const normalized = { stockBuyFeeRate: toEnglishDigits(rates.stockBuyFeeRate), stockSellFeeRate: toEnglishDigits(rates.stockSellFeeRate), fundBuyFeeRate: toEnglishDigits(rates.fundBuyFeeRate), fundSellFeeRate: toEnglishDigits(rates.fundSellFeeRate) };\n      const result = await savePortfolioTradeSettingsFn({ data: normalized });
+      const normalized = { stockBuyFeeRate: toEnglishDigits(rates.stockBuyFeeRate), stockSellFeeRate: toEnglishDigits(rates.stockSellFeeRate), fundBuyFeeRate: toEnglishDigits(rates.fundBuyFeeRate), fundSellFeeRate: toEnglishDigits(rates.fundSellFeeRate) };
+      const result = await savePortfolioTradeSettingsFn({ data: normalized });
       setRates({ stockBuyFeeRate: String(result.stockBuyFeeRate), stockSellFeeRate: String(result.stockSellFeeRate), fundBuyFeeRate: String(result.fundBuyFeeRate), fundSellFeeRate: String(result.fundSellFeeRate) });
       setMessage("نرخ‌های کارمزد ذخیره شد.");
     } catch (e) { setError(e instanceof Error ? e.message : "ذخیره نرخ‌ها انجام نشد."); }
