@@ -97,10 +97,10 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
   const operationId = id(), ledgerId = id();
   await db.transaction(async (tx) => {
     const [asset] = await tx.select({ id: assets.id, type: assets.type }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.isActive, true))).limit(1);
-    const [account] = await tx.select({ id: accounts.id, accountType: accounts.accountType }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
+    const [account] = await tx.select({ id: accounts.id, accountType: accounts.accountType, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
     if (!asset || !account) throw new Error("دارایی یا حساب انتخاب‌شده معتبر نیست.");
-    if (asset.type === "stock" && account.accountType !== "brokerage") throw new Error("تسویه خرید و فروش سهام فقط از موجودی کارگزاری انجام می‌شود.");
-    if (asset.type === "fund" && account.accountType === "brokerage") throw new Error("برای صندوق، حساب بانکی یا کیف پول تسویه را انتخاب کنید.");
+    if (asset.type === "stock" && !account.isBrokerage) throw new Error("تسویه خرید و فروش سهام فقط از حساب علامت‌گذاری‌شده به‌عنوان کارگزاری انجام می‌شود.");
+    if (asset.type === "fund" && account.isBrokerage) throw new Error("برای صندوق، حساب بانکی یا کیف پول نقدی را انتخاب کنید.");
     const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, input.assetId)).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt));
     let owned = 0, basis = 0;
     for (const op of history) {
