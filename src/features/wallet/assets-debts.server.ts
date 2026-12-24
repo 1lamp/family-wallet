@@ -54,12 +54,14 @@ export async function getAssetsDebtsSnapshot() {
     ...row, amount: String(row.amount), dueDate: dateKey(row.dueDate),
     status: row.status === "paid" ? "paid" : row.status === "overdue" || dateKey(row.dueDate) < today() ? "overdue" : "pending",
   }));
-  const usdRateToman = await getTablooUsdRateToman();\n  const commissionSettings = await getPortfolioTradeSettings();
+  const usdRateToman = await getTablooUsdRateToman();
+  const commissionSettings = await getPortfolioTradeSettings();
   const coinKinds = ["full", "half", "quarter", "gram"] as const;
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
     assets: [...assetsView].filter((asset) => !((asset.type === "stock" || asset.type === "fund") && asset.quantity <= 1e-8)).sort((a, b) => b.currentValue - a.currentValue),
-    operations: operationRows.map((op) => { const instrument = assetRows.find((asset) => asset.id === op.assetId); return { ...op, assetName: instrument?.name ?? "", assetSymbol: instrument?.symbol ?? "", assetType: instrument?.type ?? "other", quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) }; }).filter((op) => op.assetType === "stock" || op.assetType === "fund").sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)),\n    commissionSettings,
+    operations: operationRows.map((op) => { const instrument = assetRows.find((asset) => asset.id === op.assetId); return { ...op, assetName: instrument?.name ?? "", assetSymbol: instrument?.symbol ?? "", assetType: instrument?.type ?? "other", quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) }; }).filter((op) => op.assetType === "stock" || op.assetType === "fund").sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)),
+    commissionSettings,
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
       goldValue: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.currentValue, 0),
