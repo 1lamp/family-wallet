@@ -70,6 +70,7 @@ async function getTablooUsdRateToman(): Promise<number | null> {
 }
 
 export async function getAssetsDebtsSnapshot() {
+  await refreshAutomaticIranMarketPrices();
   const [assetRows, operationRows, priceRows, debtRows, installmentRows] = await Promise.all([
     db.select().from(assets).where(eq(assets.isActive, true)).orderBy(desc(assets.createdAt)),
     db.select().from(assetTransactions).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt)),
@@ -133,6 +134,56 @@ export async function getAssetsDebtsSnapshot() {
       receivable: debtRows.filter((d) => d.type === "receivable" && d.status === "active").reduce((s, d) => s + Number(d.remainingAmount), 0),
     },
   };
+}
+
+
+async function refreshAutomaticIranMarketPrices() {
+  try {
+    const rows = await db.select({
+      id: assets.id, type: assets.type, purity: assets.purity,
+      coinKind: assets.coinKind, externalSymbol: assets.externalSymbol,
+    }).from(assets).where(eq(assets.isActive, true));
+    const managed = rows.filter((asset) =>
+      asset.type === "gold" || asset.type === "coin" ||
+      ((asset.type === "currency" || asset.type === "crypto") && Boolean(asset.externalSymbol))
+    );
+    if (!managed.length) return;
+    const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", {
+      cache: "no-store", signal: AbortSignal.timeout(9000), headers: { accept: "application/json" },
+    });
+    if (!response.ok) return;
+    const payload = await response.json() as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } };
+    const categories = payload.data?.categories;
+    if (!categories || typeof categories !== "object" || Array.isArray(categories)) return;
+    const quotes = Object.values(categories).flat().filter((item) => item && typeof item === "object");
+    const dollar = quotes.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
+    const coinSymbols: Record<string, string> = {
+      emami: "COIN_EMAMI_IRR", bahar: "COIN_BAHAR_IRR", half: "COIN_HALF_IRR",
+      quarter: "COIN_QUARTER_IRR", gram: "COIN_GRAMI_IRR",
+    };
+    const inserts: Array<{ id: string; assetId: string; price: string; recordedAt: Date }> = [];
+    for (const asset of managed) {
+      const symbol = asset.type === "gold"
+        ? Number(asset.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR"
+        : asset.type === "coin"
+          ? coinSymbols[asset.coinKind ?? ""] ?? ""
+          : (asset.externalSymbol ?? "").trim();
+      if (!symbol) continue;
+      const quote = quotes.find((item) => item.symbol === symbol && !item.stale);
+      if (!quote || !(Number(quote.price) > 0)) continue;
+      let price = Number(quote.price);
+      if (quote.currency === "USD") {
+        if (!dollar || !(Number(dollar.price) > 0)) continue;
+        price *= Number(dollar.price);
+      } else if (quote.currency === "IRR") price /= 10;
+      else if (quote.currency !== "IRT") continue;
+      if (!Number.isFinite(price) || price <= 0) continue;
+      inserts.push({ id: id(), assetId: asset.id, price: price.toFixed(2), recordedAt: new Date() });
+    }
+    if (inserts.length) await db.insert(assetPrices).values(inserts);
+  } catch {
+    // قیمت قبلی حفظ می‌شود؛ خطای منبع نباید مانع نمایش دفتر دارایی شود.
+  }
 }
 
 export async function searchTsetmcInstruments(query: string) {
@@ -241,9 +292,11 @@ export async function refreshPortfolioQuote(assetId: string) {
   return { success: true, price };
 }
 
-export async function createAsset(input: { name: string; symbol: string; type: "gold"|"coin"|"crypto"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string; coinKind: "full"|"half"|"quarter"|"gram"|""; fundMarket: "listed"|"unlisted"|""; priceBasis: "nav_issue"|"nav_redeem"|"nav_statistical"|"" }) {
+export async function createAsset(input: { name: string; symbol: string; externalSymbol: string; type: "gold"|"coin"|"crypto"|"fund"|"stock"|"currency"|"other"; unit: string; purity: string; coinKind: "full"|"half"|"quarter"|"gram"|"emami"|"bahar"|""; fundMarket: "listed"|"unlisted"|""; priceBasis: "nav_issue"|"nav_redeem"|"nav_statistical"|"" }) {
   const assetId = id();
-  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.type === "gold" ? input.name.trim() : input.symbol.trim() || null, type: input.type, unit: input.type === "gold" ? "گرم" : input.unit.trim(), purity: input.type === "gold" ? input.purity : input.purity ? input.purity : null, coinKind: input.type === "coin" && input.coinKind ? input.coinKind : null, fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" && input.priceBasis ? input.priceBasis : null, isActive: true });
+  if (input.type === "gold" && ![18, 24].includes(Number(input.purity))) throw new Error("عیار طلا فقط می‌تواند ۱۸ یا ۲۴ باشد.");
+  if ((input.type === "currency" || input.type === "crypto") && !input.externalSymbol.trim()) throw new Error("شناسه قیمت Iran Market الزامی است.");
+  await db.insert(assets).values({ id: assetId, name: input.name.trim(), symbol: input.type === "gold" ? input.name.trim() : input.symbol.trim() || null, externalSymbol: input.type === "currency" || input.type === "crypto" ? input.externalSymbol.trim() : null, type: input.type, unit: input.type === "gold" ? "گرم" : input.unit.trim(), purity: input.type === "gold" ? input.purity : input.purity ? input.purity : null, coinKind: input.type === "coin" && input.coinKind ? input.coinKind : null, fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" && input.priceBasis ? input.priceBasis : null, isActive: true });
   return { id: assetId };
 }
 
