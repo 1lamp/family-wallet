@@ -12,6 +12,50 @@ const dateKey = (value: Date | string | null | undefined) => {
 const today = () => new Date().toISOString().slice(0, 10);
 const id = () => crypto.randomUUID();
 
+export async function getPortfolioTradeSettings() {
+  const [settings] = await db.select().from(portfolioTradeSettings).limit(1);
+  if (settings) return settings;
+  await db.insert(portfolioTradeSettings).values({
+    id: "default",
+    stockBuyFeeRate: "0",
+    stockSellFeeRate: "0",
+    fundBuyFeeRate: "0",
+    fundSellFeeRate: "0",
+  }).onDuplicateKeyUpdate({ set: { id: "default" } });
+  const [created] = await db.select().from(portfolioTradeSettings).limit(1);
+  if (!created) throw new Error("تنظیمات کارمزد معاملات قابل بارگذاری نیست.");
+  return created;
+}
+
+export async function savePortfolioTradeSettings(input: {
+  stockBuyFeeRate: string;
+  stockSellFeeRate: string;
+  fundBuyFeeRate: string;
+  fundSellFeeRate: string;
+}) {
+  const values = {
+    stockBuyFeeRate: input.stockBuyFeeRate,
+    stockSellFeeRate: input.stockSellFeeRate,
+    fundBuyFeeRate: input.fundBuyFeeRate,
+    fundSellFeeRate: input.fundSellFeeRate,
+  };
+  for (const value of Object.values(values)) {
+    const rate = Number(value);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+      throw new Error("نرخ کارمزد باید عددی بین صفر تا ۱۰۰ درصد باشد.");
+    }
+  }
+  await db.insert(portfolioTradeSettings).values({
+    id: "default",
+    ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value).toFixed(6)])) as typeof values,
+  }).onDuplicateKeyUpdate({ set: {
+    ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value).toFixed(6)])) as typeof values,
+    updatedAt: new Date(),
+  } });
+  return getPortfolioTradeSettings();
+}
+
+
 async function getTablooUsdRateToman(): Promise<number | null> {
   try {
     const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(7000) });
