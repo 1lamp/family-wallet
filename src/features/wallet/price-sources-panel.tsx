@@ -16,7 +16,8 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
   const [externalSymbol, setExternalSymbol] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const selectedAsset = assets.find((asset) => asset.id === assetId);\n  const goldMarketSymbol = Number(selectedAsset?.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR";
+  const selectedAsset = assets.find((asset) => asset.id === assetId);
+  const goldMarketSymbol = Number(selectedAsset?.purity) === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR";
   const usesPurityPrice = selectedAsset?.type === "gold" && provider === "tabloo";
 
   useEffect(() => {
