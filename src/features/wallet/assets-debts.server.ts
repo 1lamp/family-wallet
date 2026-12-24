@@ -177,7 +177,7 @@ export async function recordPortfolioTrade(input: {
         assetId = id();
         await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
       }
-      if (input.type === "stock" && input.insCode) {
+      if ((input.type === "stock" || (input.type === "fund" && input.fundMarket === "listed")) && input.insCode) {
         const [source] = await tx.select({ id: priceSources.id }).from(priceSources).where(and(eq(priceSources.assetId, assetId), eq(priceSources.provider, "tsetmc"))).limit(1);
         if (!source) await tx.insert(priceSources).values({ id: id(), assetId, name: `TSETMC · ${symbol}`, url: null, jsonPath: "closingPriceInfo.pClosing", provider: "tsetmc", externalSymbol: input.insCode, isActive: true });
       }
