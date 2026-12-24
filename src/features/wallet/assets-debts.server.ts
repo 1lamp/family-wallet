@@ -17,10 +17,11 @@ export async function getPortfolioTradeSettings() {
   if (settings) return settings;
   await db.insert(portfolioTradeSettings).values({
     id: "default",
-    stockBuyFeeRate: "0",
-    stockSellFeeRate: "0",
-    fundBuyFeeRate: "0",
-    fundSellFeeRate: "0",
+    stockRoundTripFeeRate: "1.2512",
+    fundEquityRoundTripFeeRate: "0.4695",
+    fundMixedRoundTripFeeRate: "0.25375",
+    fundGoldRoundTripFeeRate: "0.24",
+    fundFixedIncomeRoundTripFeeRate: "0.075",
   }).onDuplicateKeyUpdate({ set: { id: "default" } });
   const [created] = await db.select().from(portfolioTradeSettings).limit(1);
   if (!created) throw new Error("تنظیمات کارمزد معاملات قابل بارگذاری نیست.");
@@ -28,16 +29,18 @@ export async function getPortfolioTradeSettings() {
 }
 
 export async function savePortfolioTradeSettings(input: {
-  stockBuyFeeRate: string;
-  stockSellFeeRate: string;
-  fundBuyFeeRate: string;
-  fundSellFeeRate: string;
+  stockRoundTripFeeRate: string;
+  fundEquityRoundTripFeeRate: string;
+  fundMixedRoundTripFeeRate: string;
+  fundGoldRoundTripFeeRate: string;
+  fundFixedIncomeRoundTripFeeRate: string;
 }) {
   const values = {
-    stockBuyFeeRate: input.stockBuyFeeRate,
-    stockSellFeeRate: input.stockSellFeeRate,
-    fundBuyFeeRate: input.fundBuyFeeRate,
-    fundSellFeeRate: input.fundSellFeeRate,
+    stockRoundTripFeeRate: input.stockRoundTripFeeRate,
+    fundEquityRoundTripFeeRate: input.fundEquityRoundTripFeeRate,
+    fundMixedRoundTripFeeRate: input.fundMixedRoundTripFeeRate,
+    fundGoldRoundTripFeeRate: input.fundGoldRoundTripFeeRate,
+    fundFixedIncomeRoundTripFeeRate: input.fundFixedIncomeRoundTripFeeRate,
   };
   for (const value of Object.values(values)) {
     const rate = Number(value);
@@ -149,8 +152,8 @@ export async function searchTsetmcInstruments(query: string) {
 
 export async function recordPortfolioTrade(input: {
   type: "stock" | "fund"; side: "buy" | "sell"; assetId: string; name: string; symbol: string; insCode: string;
-  fundMarket: "listed" | "unlisted" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical";
-  quantity: string; unitPrice: string; feeOverride: string; accountId: string; performedById: string;
+  fundMarket: "listed" | "unlisted" | ""; fundCategory: "equity" | "mixed" | "gold_commodity" | "fixed_income" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical";
+  quantity: string; unitPrice: string; accountId: string; performedById: string;
   transactionDate: string; description: string;
 }) {
   const quantity = Number(input.quantity);
@@ -158,12 +161,18 @@ export async function recordPortfolioTrade(input: {
   if (!(quantity > 0) || !(inputPrice > 0)) throw new Error("تعداد و قیمت باید بزرگ‌تر از صفر باشند.");
   const unitPrice = input.type === "stock" ? inputPrice / 10 : inputPrice;
   const settings = await getPortfolioTradeSettings();
-  const rate = Number(input.type === "stock"
-    ? (input.side === "buy" ? settings.stockBuyFeeRate : settings.stockSellFeeRate)
-    : (input.side === "buy" ? settings.fundBuyFeeRate : settings.fundSellFeeRate));
+  const fundRates = {
+    equity: Number(settings.fundEquityRoundTripFeeRate),
+    mixed: Number(settings.fundMixedRoundTripFeeRate),
+    gold_commodity: Number(settings.fundGoldRoundTripFeeRate),
+    fixed_income: Number(settings.fundFixedIncomeRoundTripFeeRate),
+  };
+  const rate = input.type === "stock" ? Number(settings.stockRoundTripFeeRate) : fundRates[input.fundCategory as keyof typeof fundRates];
+  if (!Number.isFinite(rate) || rate < 0) throw new Error("نوع صندوق را برای محاسبه کارمزد مشخص کنید.");
   const gross = quantity * unitPrice;
-  const fee = input.feeOverride.trim() ? Number(input.feeOverride) : gross * rate / 100;
-  if (!Number.isFinite(fee) || fee < 0 || (input.side === "sell" && fee >= gross)) throw new Error("کارمزد واردشده معتبر نیست.");
+  // کل کارمزد رفت‌وبرگشت در زمان خرید به بهای تمام‌شده اضافه می‌شود؛
+  // هنگام فروش دوباره کارمزدی کسر نمی‌کنیم تا هزینه فروش دوبار محاسبه نشود.
+  const fee = input.side === "buy" ? gross * rate / 100 : 0;
   const ledgerId = id(), operationId = id();
   await db.transaction(async (tx) => {
     let assetId = input.assetId;
@@ -175,7 +184,10 @@ export async function recordPortfolioTrade(input: {
       if (existing) assetId = existing.id;
       else {
         assetId = id();
-        await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
+        await tx.insert(assets).values({ id: assetId, name: input.name.trim(), symbol, type: input.type, unit: input.type === "stock" ? "سهم" : "واحد", fundMarket: input.type === "fund" && input.fundMarket ? input.fundMarket : null, fundCategory: input.type === "fund" && input.fundCategory ? input.fundCategory : null, priceBasis: input.type === "fund" ? input.priceBasis : null, isActive: true });
+      }
+      if (input.type === "fund" && input.fundCategory) {
+        await tx.update(assets).set({ fundCategory: input.fundCategory }).where(eq(assets.id, assetId));
       }
       if ((input.type === "stock" || (input.type === "fund" && input.fundMarket === "listed")) && input.insCode) {
         const [source] = await tx.select({ id: priceSources.id }).from(priceSources).where(and(eq(priceSources.assetId, assetId), eq(priceSources.provider, "tsetmc"))).limit(1);
