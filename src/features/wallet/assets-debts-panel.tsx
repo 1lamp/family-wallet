@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import {
-  addDebtInstallmentFn, addPortfolioInstrumentFn, createAssetFn, createDebtFn, payDebtInstallmentFn, searchTsetmcInstrumentsFn,
-  recordAssetOperationFn, recordAssetPriceFn, refreshPortfolioQuoteFn,
+  addDebtInstallmentFn, createAssetFn, createDebtFn, payDebtInstallmentFn, searchTsetmcInstrumentsFn,
+  recordAssetOperationFn, recordAssetPriceFn, recordPortfolioTradeFn, refreshPortfolioQuoteFn,
 } from "./assets-debts.functions";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 
@@ -31,11 +31,13 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
   const [asset, setAsset] = useState({name:"",symbol:"",type:"gold" as keyof typeof assetTypes,unit:"گرم",purity:"",coinKind:"" as ""|"full"|"half"|"quarter"|"gram",fundMarket:"" as ""|"listed"|"unlisted",priceBasis:"nav_redeem" as "nav_issue"|"nav_redeem"|"nav_statistical"});
   const [operation, setOperation] = useState({type:"buy" as "buy"|"sell",quantity:"",unitPrice:"",fee:"0",accountId:"",transactionDate:today(),description:""});
   const [price, setPrice] = useState("");
-  const [instrumentType, setInstrumentType] = useState<"stock"|"fund">("stock");
-  const [instrumentQuery, setInstrumentQuery] = useState("");
-  const [instrumentResults, setInstrumentResults] = useState<TsetmcInstrument[]>([]);
-  const [selectedInstrument, setSelectedInstrument] = useState<TsetmcInstrument | null>(null);
-  const [fundInstrument, setFundInstrument] = useState({name:"",symbol:"",fundMarket:"listed" as "listed"|"unlisted",priceBasis:"nav_redeem" as "nav_issue"|"nav_redeem"|"nav_statistical"});
+  const [tradeSide, setTradeSide] = useState<"buy"|"sell">("buy");
+  const [tradeType, setTradeType] = useState<"stock"|"fund">("stock");
+  const [tradeAssetId, setTradeAssetId] = useState("");
+  const [tradeQuery, setTradeQuery] = useState("");
+  const [tradeResults, setTradeResults] = useState<TsetmcInstrument[]>([]);
+  const [selectedTradeInstrument, setSelectedTradeInstrument] = useState<TsetmcInstrument | null>(null);
+  const [tradeDraft, setTradeDraft] = useState({quantity:"",unitPrice:"",feeOverride:"",accountId:"",transactionDate:today(),description:"",fundMarket:"listed" as "listed"|"unlisted",priceBasis:"nav_redeem" as "nav_issue"|"nav_redeem"|"nav_statistical"});
   const [debt, setDebt] = useState({title:"",type:"payable" as "payable"|"receivable",personName:"",totalAmount:"",startDate:today(),dueDate:"",description:"",firstInstallmentAmount:"0",firstInstallmentDate:""});
   const [installment, setInstallment] = useState({amount:"",dueDate:today(),description:""});
   const [payment, setPayment] = useState({accountId:"",transactionDate:today()});
