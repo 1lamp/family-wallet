@@ -380,3 +380,14 @@ export const savingsGoals = mysqlTable("savings_goals", {
 }, (table) => [
   index("savings_goals_status_idx").on(table.status),
 ]);
+
+
+// نرخ‌های کارمزد معاملات پرتفوی (درصد)
+export const portfolioTradeSettings = mysqlTable("portfolio_trade_settings", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  stockBuyFeeRate: decimal("stock_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  stockSellFeeRate: decimal("stock_sell_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  fundBuyFeeRate: decimal("fund_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  fundSellFeeRate: decimal("fund_sell_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
