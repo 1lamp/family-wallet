@@ -39,7 +39,7 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
   }
 
   return <section className="rounded-2xl border p-4 grid gap-3">
-    <div><h3 className="font-semibold">منابع قیمت آنلاین</h3><p className="text-xs text-muted-foreground mt-1">برای هر دارایی می‌توان چند منبع JSON تعریف کرد. مسیر فیلد قیمت مانند data.price است؛ دریافت قیمت فقط با فشردن دکمه انجام می‌شود.</p></div>
+    <div><h3 className="font-semibold">منابع قیمت آنلاین</h3><p className="text-xs text-muted-foreground mt-1">قیمت ارز، طلا، سکه و رمزارز از Iran Market و سهام و صندوق‌های بورسی از TSETMC دریافت می‌شوند. دریافت منابع سفارشی JSON نیز پشتیبانی می‌شود.</p></div>
     {assets.length ? <form className="grid md:grid-cols-2 gap-2" onSubmit={(event) => {
       event.preventDefault();
       void run(() => createPriceSourceFn({ data: { assetId, name, url, jsonPath, provider, externalSymbol } }));
@@ -47,7 +47,7 @@ export function PriceSourcesPanel({ assets, onRefresh }: { assets: AssetOption[]
     }}>
       <label className="form-field">دارایی<select className="form-input" required value={assetId} onChange={(e) => setAssetId(e.target.value)}>{assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></label>
       <label className="form-field">نام منبع<input className="form-input" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً منبع قیمت صندوق"/></label>
-      <label className="form-field">نوع منبع<select className="form-input" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}><option value="tabloo">Tabloo</option><option value="tsetmc">TSETMC</option><option value="custom">سایت اختصاصی صندوق / JSON</option></select></label>
+      <label className="form-field">نوع منبع<select className="form-input" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}><option value="tabloo">Iran Market</option><option value="tsetmc">TSETMC</option><option value="custom">سایت اختصاصی صندوق / JSON</option></select></label>
       <label className="form-field">شناسه نماد / InsCode<input className="form-input" value={externalSymbol} onChange={(e) => setExternalSymbol(e.target.value)} placeholder={provider === "tabloo" ? "مثلاً USD_IRR_FREE یا GOLD_18K_IRR" : "کد نماد در TSETMC"}/></label>
       {provider === "custom" && <><label className="form-field md:col-span-2">آدرس API (HTTPS)<input className="form-input" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/quote"/></label>
       <label className="form-field">مسیر JSON قیمت<input className="form-input" required value={jsonPath} onChange={(e) => setJsonPath(e.target.value)} placeholder="data.price"/></label>
