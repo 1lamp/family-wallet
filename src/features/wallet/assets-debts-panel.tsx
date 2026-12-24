@@ -103,7 +103,7 @@ export function AssetsDebtsPanel({ portfolio, accounts, onRefresh, section }: { 
     <Dialog open={dialog!==null} onOpenChange={v=>{if(!v)setDialog(null);}}>
       <DialogContent className="wallet-dialog" dir="rtl">
         <DialogTitle>{dialog==="instrument"?"افزودن نماد به پرتفوی":dialog==="asset"?"تعریف دارایی":dialog==="operation"?(installmentId?"پرداخت قسط":operation.type==="buy"?"ثبت خرید دارایی":"ثبت فروش دارایی"):dialog==="price"?"ثبت قیمت روز":dialog==="debt"?"ثبت بدهی یا طلب":"افزودن قسط"}</DialogTitle>
-        <DialogDescription className="dialog-subtitle">مبالغ به تومان هستند. اطلاعات ثبت‌شده در دفتر مالی ذخیره می‌شوند.</DialogDescription>
+        <DialogDescription className="dialog-subtitle">مبالغ دفتر مالی به تومان هستند؛ قیمت هر سهم در معاملات بورسی به ریال وارد می‌شود. اطلاعات در دفتر معاملات و دفتر مالی ذخیره می‌شوند.</DialogDescription>
         {dialog==="instrument" && <div className="grid gap-3">
           <Field label="نوع سرمایه‌گذاری"><select className="form-input" value={instrumentType} onChange={e=>{setInstrumentType(e.target.value as "stock"|"fund");setInstrumentResults([]);setSelectedInstrument(null);setError("");}}><option value="stock">سهام بورسی</option><option value="fund">صندوق سرمایه‌گذاری</option></select></Field>
           {instrumentType === "stock" ? <>
