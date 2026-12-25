@@ -46,8 +46,8 @@ export const recordAssetOperationFn = createServerFn({ method: "POST" }).inputVa
 export const recordAssetPriceFn = createServerFn({ method: "POST" }).inputValidator(z.object({ assetId: z.string().uuid(), price: z.string().regex(/^\d+(\.\d{1,2})?$/) })).handler(async ({data}) => { await requireUser(); return recordAssetPrice(data); });
 export const createDebtFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   title: z.string().trim().min(2).max(150), type: z.enum(["payable","receivable"]), personName: z.string().max(150).default(""),
-  totalAmount: z.string().regex(/^\d{1,15}$/), startDate: date, dueDate: z.string().default(""),
-  description: z.string().max(500).default(""), firstInstallmentAmount: z.string().regex(/^\d{1,15}$/).default("0"), firstInstallmentDate: z.string().default(""),
+  totalAmount: z.string().regex(/^\d{1,15}$/), dueDate: date,
+  description: z.string().max(500).default(""),
 })).handler(async ({data}) => { await requireUser(); return createDebt(data); });
 export const addDebtInstallmentFn = createServerFn({ method: "POST" }).inputValidator(z.object({ debtId: z.string().uuid(), amount: z.string().regex(/^\d{1,15}$/), dueDate: date, description: z.string().max(500).default("") })).handler(async ({data}) => { await requireUser(); return addDebtInstallment(data); });
 export const payDebtInstallmentFn = createServerFn({ method: "POST" }).inputValidator(z.object({ installmentId: z.string().uuid(), accountId: z.string().uuid(),  transactionDate: date })).handler(async ({data}) => { const user = await requireUser(); return payDebtInstallment({ ...data, performedById: user.id }); });
