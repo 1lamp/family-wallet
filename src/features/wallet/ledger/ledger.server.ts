@@ -25,7 +25,31 @@ function dateKey(value: Date | string | null | undefined): string {
 
 export type WalletSnapshot = Awaited<ReturnType<typeof getWalletSnapshot>>;
 
+const DEFAULT_CASH_ACCOUNT_ID = "00000000-0000-4000-8000-000000000001";
+
+async function ensureDefaultCashAccount() {
+  const [existing] = await db.select({ id: accounts.id }).from(accounts)
+    .where(eq(accounts.id, DEFAULT_CASH_ACCOUNT_ID)).limit(1);
+  if (existing) {
+    await db.update(accounts).set({ name: "کیف پول نقدی", accountType: "cash", isBrokerage: false, isActive: true })
+      .where(eq(accounts.id, DEFAULT_CASH_ACCOUNT_ID));
+    return;
+  }
+  const [named] = await db.select({ id: accounts.id }).from(accounts)
+    .where(eq(accounts.name, "کیف پول نقدی")).limit(1);
+  if (named) {
+    await db.update(accounts).set({ name: "کیف پول نقدی", accountType: "cash", isBrokerage: false, isActive: true })
+      .where(eq(accounts.id, named.id));
+    return;
+  }
+  await db.insert(accounts).values({
+    id: DEFAULT_CASH_ACCOUNT_ID, name: "کیف پول نقدی", accountType: "cash",
+    isBrokerage: false, initialBalance: "0", paymentPriority: 9999, isActive: true,
+  });
+}
+
 export async function getWalletSnapshot(currentMemberId?: string) {
+  await ensureDefaultCashAccount();
   const fromAccount = alias(accounts, "from_account");
   const toAccount = alias(accounts, "to_account");
 
