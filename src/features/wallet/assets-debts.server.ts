@@ -351,13 +351,12 @@ export async function recordAssetPrice(input: { assetId: string; price: string }
   return { success: true };
 }
 
-export async function createDebt(input: { title: string; type: "payable"|"receivable"; personName: string; totalAmount: string; startDate: string; dueDate: string; description: string; firstInstallmentAmount: string; firstInstallmentDate: string }) {
-  const total = Number(input.totalAmount), first = Number(input.firstInstallmentAmount || 0);
-  if (!(total > 0) || first < 0 || first > total || (first > 0 && !input.firstInstallmentDate)) throw new Error("مبلغ بدهی یا قسط اول و تاریخ سررسید آن معتبر نیست.");
+export async function createDebt(input: { title: string; type: "payable"|"receivable"; personName: string; totalAmount: string; dueDate: string; description: string }) {
+  if (!(Number(input.totalAmount) > 0) || !input.dueDate) throw new Error("مبلغ و تاریخ سررسید باید مشخص باشند.");
   const debtId = id();
   await db.transaction(async (tx) => {
-    await tx.insert(debts).values({ id: debtId, title: input.title.trim(), type: input.type, personName: input.personName.trim() || null, totalAmount: input.totalAmount, remainingAmount: input.totalAmount, startDate: dateValue(input.startDate), dueDate: input.dueDate ? dateValue(input.dueDate) : null, description: input.description.trim() || null, status: "active" });
-    if (first > 0 && input.firstInstallmentDate) await tx.insert(debtInstallments).values({ id: id(), debtId, amount: input.firstInstallmentAmount, dueDate: dateValue(input.firstInstallmentDate), status: "pending" });
+    await tx.insert(debts).values({ id: debtId, title: input.title.trim(), type: input.type, personName: input.personName.trim() || null, totalAmount: input.totalAmount, remainingAmount: input.totalAmount, startDate: dateValue(input.dueDate), dueDate: dateValue(input.dueDate), description: input.description.trim() || null, status: "active" });
+    await tx.insert(debtInstallments).values({ id: id(), debtId, amount: input.totalAmount, dueDate: dateValue(input.dueDate), status: "pending", description: input.description.trim() || null });
   });
   return { id: debtId };
 }
