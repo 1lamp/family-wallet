@@ -142,14 +142,23 @@ export async function payRecurringExpense(input:{installmentId:string;performedB
     await tx.insert(transactions).values({id:ledgerId,type:"expense",amount:String(row.amount),fromAccountId:plan.accountId,categoryId:plan.categoryId,performedById:input.performedById,description:plan.title,transactionDate:dateValue(todayKey())});
     await tx.update(recurringExpenseInstallments).set({status:"paid",paidAt:new Date(),ledgerTransactionId:ledgerId}).where(eq(recurringExpenseInstallments.id,row.id));
     const [next]=await tx.select({id:recurringExpenseInstallments.id,dueDate:recurringExpenseInstallments.dueDate}).from(recurringExpenseInstallments).where(and(eq(recurringExpenseInstallments.recurringExpenseId,plan.id),eq(recurringExpenseInstallments.status,"pending"))).orderBy(asc(recurringExpenseInstallments.installmentNumber)).limit(1);
-    if(!next) {
+    if (plan.installmentCount === null && !next) {
+      const [last] = await tx.select({installmentNumber:recurringExpenseInstallments.installmentNumber,dueDate:recurringExpenseInstallments.dueDate}).from(recurringExpenseInstallments).where(eq(recurringExpenseInstallments.recurringExpenseId,plan.id)).orderBy(desc(recurringExpenseInstallments.installmentNumber)).limit(1);
+      if (last) {
+        let due = dateKey(last.dueDate);
+        const more = Array.from({length:120},(_,index)=>{due=nextDate(due,plan.frequency);return {id:id(),recurringExpenseId:plan.id,installmentNumber:last.installmentNumber+index+1,amount:String(plan.amount),dueDate:dateValue(due),status:"pending" as const};});
+        await tx.insert(recurringExpenseInstallments).values(more);
+      }
+    } else if (plan.installmentCount !== null && !next) {
       await tx.update(recurringExpenses).set({isActive:false}).where(eq(recurringExpenses.id,plan.id));
-    } else {
-      await tx.update(recurringExpenses).set({nextDueDate:next.dueDate}).where(eq(recurringExpenses.id,plan.id));
-      if (plan.installmentCount === null) {
+    }
+    const [upcoming] = await tx.select({dueDate:recurringExpenseInstallments.dueDate}).from(recurringExpenseInstallments).where(and(eq(recurringExpenseInstallments.recurringExpenseId,plan.id),eq(recurringExpenseInstallments.status,"pending"))).orderBy(asc(recurringExpenseInstallments.installmentNumber)).limit(1);
+    if (upcoming) await tx.update(recurringExpenses).set({nextDueDate:upcoming.dueDate}).where(eq(recurringExpenses.id,plan.id));
+    if (plan.installmentCount === null && upcoming) {
+      const pending = await tx.select({id:recurringExpenseInstallments.id}).from(recurringExpenseInstallments).where(and(eq(recurringExpenseInstallments.recurringExpenseId,plan.id),eq(recurringExpenseInstallments.status,"pending")));
+      if (pending.length <= 12) {
         const [last] = await tx.select({installmentNumber:recurringExpenseInstallments.installmentNumber,dueDate:recurringExpenseInstallments.dueDate}).from(recurringExpenseInstallments).where(eq(recurringExpenseInstallments.recurringExpenseId,plan.id)).orderBy(desc(recurringExpenseInstallments.installmentNumber)).limit(1);
-        const pending = await tx.select({id:recurringExpenseInstallments.id}).from(recurringExpenseInstallments).where(and(eq(recurringExpenseInstallments.recurringExpenseId,plan.id),eq(recurringExpenseInstallments.status,"pending")));
-        if (last && pending.length <= 12) {
+        if (last) {
           let due = dateKey(last.dueDate);
           const more = Array.from({length:120},(_,index)=>{due=nextDate(due,plan.frequency);return {id:id(),recurringExpenseId:plan.id,installmentNumber:last.installmentNumber+index+1,amount:String(plan.amount),dueDate:dateValue(due),status:"pending" as const};});
           await tx.insert(recurringExpenseInstallments).values(more);
