@@ -54,14 +54,25 @@ export function PlanningPanel({planning,accounts,categories,onRefresh,section="a
  <Field label="دوره پرداخت"><select className="form-input" value={recurring.frequency} onChange={e=>setRecurring({...recurring,frequency:e.target.value as typeof recurring.frequency})}><option value="monthly">ماهانه</option><option value="weekly">هفتگی</option><option value="yearly">سالانه</option></select></Field>
  <Field label="تاریخ اولین سررسید"><PersianDatePicker value={recurring.nextDueDate} onChange={value =>setRecurring({...recurring,nextDueDate:value})} required /></Field>
  <div className="md:col-span-2"><Button type="submit" disabled={busy||!accounts.length}><Plus size={14}/>ثبت تعهد دوره‌ای</Button></div></form>
- {planning.recurring.length?planning.recurring.map(item=><article key={item.id} className="grid gap-3 rounded-xl border p-3">
- <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="flex flex-wrap items-center gap-2"><strong>{item.title}</strong><span className={"text-xs font-medium "+(item.isActive?"text-income":"text-muted-foreground")}>{item.isActive?"فعال":"پایان‌یافته"}</span></div><p className="mt-1 text-xs text-muted-foreground">{item.personName||"بدون طرف حساب"} · {item.categoryName??"بدون دسته‌بندی"} · {item.accountName}</p><p className="mt-1 text-xs text-muted-foreground">{item.frequency==="monthly"?"ماهانه":item.frequency==="weekly"?"هفتگی":"سالانه"} · {item.installmentCount?faNumber(item.installmentCount)+" قسط":"نامحدود"} · {money(item.amount)} تومان</p></div>{item.isActive&&<Button size="sm" variant="ghost" disabled={busy} onClick={()=>void run(()=>archiveRecurringExpenseFn({data:{id:item.id}}))}>پایان تعهد</Button>}</div>
- {(item.installments.find(inst=>inst.status!=="paid"))&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-muted p-3"><p className="text-sm">قسط شماره {faNumber(item.installments.find(inst=>inst.status!=="paid")!.installmentNumber)} از {item.installmentCount?faNumber(item.installmentCount):"نامحدود"} - {jalaliDate(item.installments.find(inst=>inst.status!=="paid")!.dueDate)} - مبلغ {money(item.installments.find(inst=>inst.status!=="paid")!.amount)} تومان</p>{item.isActive&&<Button size="sm" disabled={busy} onClick={()=>void run(()=>payRecurringExpenseFn({data:{installmentId:item.installments.find(inst=>inst.status!=="paid")!.id}}))}>ثبت پرداخت</Button>}</div>}
- {!item.installments.some(inst=>inst.status!=="paid")&&<p className="text-sm text-income">تمام اقساط پرداخت شده‌اند.</p>}
- <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 p-3">
- <p className="text-sm text-muted-foreground">{faNumber(item.installments.length)} قسط · {faNumber(item.installments.filter(inst=>inst.status==="paid").length)} پرداخت‌شده</p>
- <Button size="sm" variant="outline" onClick={()=>{setInstallmentDrafts({});setSelectedRecurringId(item.id);}}><ListOrdered size={15}/>لیست اقساط</Button>
- </div></article>):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>}
+ {planning.recurring.length?planning.recurring.map(item=>{
+ const currentInstallment=item.installments.find(inst=>inst.status!=="paid");
+ const totalAmount=item.installmentCount?item.installments.reduce((sum,inst)=>sum+Number(inst.amount),0):null;
+ return <article key={item.id} className="grid gap-3 rounded-xl border p-3">
+ <div className="flex flex-wrap items-start justify-between gap-3">
+  <div className="min-w-0">
+   <div className="flex flex-wrap items-center gap-2"><strong>{item.title}</strong><span className={"text-xs font-medium "+(item.isActive?"text-income":"text-muted-foreground")}>{item.isActive?"فعال":"پایان‌یافته"}</span></div>
+   <p className="mt-1 text-xs text-muted-foreground">{item.personName||"بدون طرف حساب"} · {item.categoryName??"بدون دسته‌بندی"} · {item.accountName}</p>
+   <p className="mt-1 text-xs text-muted-foreground">{item.frequency==="monthly"?"ماهانه":item.frequency==="weekly"?"هفتگی":"سالانه"} · {item.installmentCount?faNumber(item.installmentCount)+" قسط":"نامحدود"} · <strong className="font-bold text-foreground">{totalAmount===null?"مبلغ هر دوره: "+money(item.amount):"مبلغ کل تعهد: "+money(totalAmount)} تومان</strong></p>
+  </div>
+  {item.isActive&&<Button size="sm" variant="ghost" disabled={busy} onClick={()=>void run(()=>archiveRecurringExpenseFn({data:{id:item.id}}))}>پایان تعهد</Button>}
+ </div>
+ <div className="flex flex-wrap items-center gap-2 rounded-xl border border-muted bg-muted/10 p-2">
+  <div className="min-w-0 flex-1 text-sm">{currentInstallment?<span>قسط شماره {faNumber(currentInstallment.installmentNumber)} از {item.installmentCount?faNumber(item.installmentCount):"نامحدود"} - {jalaliDate(currentInstallment.dueDate)} - مبلغ {money(currentInstallment.amount)} تومان</span>:<span className="text-income">تمام اقساط پرداخت شده‌اند.</span>}</div>
+  {currentInstallment&&item.isActive&&<Button size="sm" disabled={busy} onClick={()=>void run(()=>payRecurringExpenseFn({data:{installmentId:currentInstallment.id}}))}>ثبت پرداخت</Button>}
+  <Button size="sm" variant="outline" onClick={()=>{setInstallmentDrafts({});setSelectedRecurringId(item.id);}}><ListOrdered size={15}/>لیست اقساط</Button>
+ </div>
+ </article>
+ }).join(""):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>}
  {selectedRecurring&&<Dialog open={!!selectedRecurringId} onOpenChange={open=>{if(!open){setSelectedRecurringId(null);setInstallmentDrafts({});}}}>
  <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[90vh] overflow-hidden grid-rows-[auto_1fr_auto]">
  <DialogHeader><DialogTitle>لیست اقساط — {selectedRecurring.title}</DialogTitle><DialogDescription>مبلغ اقساط پرداخت‌نشده را تغییر بده و در پایان یک‌بار ذخیره کن. اقساط پرداخت‌شده قابل ویرایش نیستند.</DialogDescription></DialogHeader>
