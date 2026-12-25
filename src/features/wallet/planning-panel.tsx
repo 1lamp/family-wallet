@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
-import { archiveRecurringExpenseFn, contributeToGoalFn, createRecurringExpenseFn, createSavingsGoalFn, payRecurringExpenseFn, saveBudgetFn, saveRecurringInstallmentsFn, updateRecurringInstallmentFn } from "./planning.functions";
+import { archiveRecurringExpenseFn, contributeToGoalFn, createRecurringExpenseFn, createSavingsGoalFn, payRecurringExpenseFn, saveBudgetFn, saveRecurringInstallmentsFn } from "./planning.functions";
 
 
 type Planning = Awaited<ReturnType<typeof import("./planning.server").getPlanningSnapshot>>;
@@ -18,8 +18,6 @@ export function PlanningPanel({planning,accounts,categories,onRefresh,section="a
  const [budget,setBudget]=useState({categoryId:"",month:planning.month,amount:""});
  const [goal,setGoal]=useState({title:"",targetAmount:"",currentAmount:"0",targetDate:""});
  const [recurring,setRecurring]=useState({title:"",personName:"",amount:"",installmentCount:"12",accountId:accounts[0]?.id??"",categoryId:"",frequency:"monthly" as "monthly"|"weekly"|"yearly",nextDueDate:today()});
- const [installmentAmounts,setInstallmentAmounts]=useState<Record<string,string>>({});
- const [installmentScopes,setInstallmentScopes]=useState<Record<string,"one"|"future">>({});
  const [selectedRecurringId,setSelectedRecurringId]=useState<string|null>(null);
  const [installmentDrafts,setInstallmentDrafts]=useState<Record<string,string>>({});
  const selectedRecurring=planning.recurring.find(item=>item.id===selectedRecurringId)??null;
