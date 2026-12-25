@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, budgets, categories, recurringExpenses, recurringExpenseInstallments, savingsGoals, transactions } from "@/lib/db/schema";
 
@@ -109,7 +109,7 @@ export async function createRecurringExpense(input:{title:string;personName:stri
     }
     const planId=id();
     await tx.insert(recurringExpenses).values({id:planId,title:input.title.trim(),personName:input.personName.trim()||null,installmentCount:input.installmentCount,amount:input.amount,accountId:input.accountId,categoryId:input.categoryId,frequency:input.frequency,nextDueDate:dateValue(input.nextDueDate),isActive:true});
-    let due = input.nextDueDate;;
+    let due = input.nextDueDate;
     const rows = Array.from({length:input.installmentCount ?? 120},(_,index)=>{ if(index>0) due=nextDate(due,input.frequency); return {id:id(),recurringExpenseId:planId,installmentNumber:index+1,amount:input.amount,dueDate:dateValue(due),status:"pending" as const}; });
     if(rows.length) await tx.insert(recurringExpenseInstallments).values(rows);
   });
