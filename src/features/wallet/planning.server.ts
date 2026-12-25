@@ -130,6 +130,22 @@ export async function updateRecurringInstallment(input:{id:string;amount:string;
   return {success:true};
 }
 
+export async function saveRecurringInstallments(input:{installments:Array<{id:string;amount:string}>}) {
+  if (!input.installments.length || input.installments.length > 600) throw new Error("فهرست اقساط برای ذخیره معتبر نیست.");
+  const ids = input.installments.map(item=>item.id);
+  if (new Set(ids).size !== ids.length || input.installments.some(item=>!validMoney(item.amount))) throw new Error("مبلغ یا فهرست اقساط معتبر نیست.");
+  await db.transaction(async tx=>{
+    for (const item of input.installments) {
+      const [row]=await tx.select().from(recurringExpenseInstallments).where(eq(recurringExpenseInstallments.id,item.id)).limit(1);
+      if (!row || row.status === "paid") throw new Error("اقساط پرداخت‌شده قابل ویرایش نیستند؛ فهرست را تازه‌سازی کنید.");
+      await tx.update(recurringExpenseInstallments)
+        .set({amount:item.amount})
+        .where(and(eq(recurringExpenseInstallments.id,item.id),eq(recurringExpenseInstallments.status,"pending")));
+    }
+  });
+  return {success:true};
+}
+
 export async function payRecurringExpense(input:{installmentId:string;performedById:string}) {
   await db.transaction(async tx=>{
     const [row]=await tx.select().from(recurringExpenseInstallments).where(eq(recurringExpenseInstallments.id,input.installmentId)).limit(1);
