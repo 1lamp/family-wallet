@@ -72,7 +72,7 @@ export function PlanningPanel({planning,accounts,categories,onRefresh,section="a
   <Button size="sm" variant="outline" onClick={()=>{setInstallmentDrafts({});setSelectedRecurringId(item.id);}}><ListOrdered size={15}/>لیست اقساط</Button>
  </div>
  </article>
- }).join(""):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>}
+ }):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>):<Empty>هنوز تعهد دوره‌ای ثبت نشده است.</Empty>}</section>}
  {selectedRecurring&&<Dialog open={!!selectedRecurringId} onOpenChange={open=>{if(!open){setSelectedRecurringId(null);setInstallmentDrafts({});}}}>
  <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[90vh] overflow-hidden grid-rows-[auto_1fr_auto]">
  <DialogHeader><DialogTitle>لیست اقساط — {selectedRecurring.title}</DialogTitle><DialogDescription>مبلغ اقساط پرداخت‌نشده را تغییر بده و در پایان یک‌بار ذخیره کن. اقساط پرداخت‌شده قابل ویرایش نیستند.</DialogDescription></DialogHeader>
