@@ -71,7 +71,38 @@ async function getTablooUsdRateToman(): Promise<number | null> {
   } catch { return null; }
 }
 
+const FIXED_COINS = [
+  { id: "10000000-0000-4000-8000-000000000001", name: "سکه امامی", kind: "emami", symbol: "COIN_EMAMI_IRR" },
+  { id: "10000000-0000-4000-8000-000000000002", name: "سکه بهار آزادی", kind: "bahar", symbol: "COIN_BAHAR_IRR" },
+  { id: "10000000-0000-4000-8000-000000000003", name: "نیم سکه", kind: "half", symbol: "COIN_HALF_IRR" },
+  { id: "10000000-0000-4000-8000-000000000004", name: "ربع سکه", kind: "quarter", symbol: "COIN_QUARTER_IRR" },
+  { id: "10000000-0000-4000-8000-000000000005", name: "سکه گرمی", kind: "gram", symbol: "COIN_GRAMI_IRR" },
+] as const;
+
+async function ensureFixedCoinAssets() {
+  const existing = await db.select({ id: assets.id, coinKind: assets.coinKind, isActive: assets.isActive })
+    .from(assets).where(eq(assets.type, "coin"));
+  for (const coin of FIXED_COINS) {
+    const row = existing.find((item) => item.coinKind === coin.kind);
+    if (row) {
+      await db.update(assets).set({
+        name: coin.name, symbol: coin.symbol, externalSymbol: coin.symbol,
+        unit: "عدد", isActive: true,
+      }).where(eq(assets.id, row.id));
+    } else {
+      await db.insert(assets).values({
+        id: coin.id, name: coin.name, symbol: coin.symbol, externalSymbol: coin.symbol,
+        type: "coin", coinKind: coin.kind, unit: "عدد", isActive: true,
+      }).onDuplicateKeyUpdate({ set: {
+        name: coin.name, symbol: coin.symbol, externalSymbol: coin.symbol,
+        coinKind: coin.kind, unit: "عدد", isActive: true,
+      }});
+    }
+  }
+}
+
 export async function getAssetsDebtsSnapshot() {
+  await ensureFixedCoinAssets();
   await refreshAutomaticIranMarketPrices();
   const [assetRows, operationRows, priceRows, debtRows, installmentRows] = await Promise.all([
     db.select().from(assets).where(eq(assets.isActive, true)).orderBy(desc(assets.createdAt)),
