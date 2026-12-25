@@ -21,6 +21,7 @@ import { faNumber, jalaliDate, toman } from "@/lib/persian";
 import type { WalletSnapshot } from "./ledger/ledger.server";
 import { detectIranianBank } from "./accounts/bank-directory";
 import { AssetsDebtsPanel } from "./assets-debts-panel";
+import { savePortfolioTradeSettingsFn } from "./assets-debts.functions";
 import { PlanningPanel } from "./planning-panel";
 import { ReportsPanel } from "./reports-panel";
 import type { getAssetsDebtsSnapshot } from "./assets-debts.server";
@@ -32,15 +33,15 @@ import {
 } from "./ledger/ledger.functions";
 
 type Panel = "transactions" | "accounts" | "assets" | "reminders" | "settings" | "menu" | "budgets" | "goals" | "recurring" | "reports" | null;
-type AccountType = "bank" | "cash" | "wallet" | "other";
+type AccountType = "bank" | "cash";
 type TransactionType = "income" | "expense" | "transfer";
-const accountTypeLabels: Record<AccountType, string> = { bank: "حساب بانکی", cash: "وجه نقد", wallet: "کیف پول", other: "سایر" };
+const accountTypeLabels: Record<AccountType, string> = { bank: "حساب بانکی", cash: "کیف پول نقدی" };
 const transactionLabels: Record<TransactionType, string> = { income: "درآمد", expense: "هزینه", transfer: "انتقال" };
 const navGroups: { label: string; items: { label: string; icon: LucideIcon; panel?: Exclude<Panel, null>; active?: boolean }[] }[] = [
   { label: "نمای کلی", items: [
     { label: "داشبورد", icon: LayoutDashboard, active: true },
     { label: "تراکنش‌ها", icon: ArrowLeftRight, panel: "transactions" },
-    { label: "حساب‌های بانکی", icon: Landmark, panel: "accounts" },
+    { label: "حساب‌ها", icon: Landmark, panel: "accounts" },
   ]},
   { label: "دارایی و برنامه‌ریزی", items: [
     { label: "دارایی‌ها و سرمایه‌گذاری", icon: Coins, panel: "assets" },
@@ -54,7 +55,7 @@ const navGroups: { label: string; items: { label: string; icon: LucideIcon; pane
   ]},
 ];
 const panelTitles: Record<Exclude<Panel, null>, string> = {
-  transactions: "تراکنش‌های خانواده", accounts: "حساب‌های بانکی",
+  transactions: "تراکنش‌های خانواده", accounts: "حساب‌ها",
   assets: "دارایی‌ها و سرمایه‌گذاری", reminders: "بدهی‌ها و پرداخت‌های پیش رو",
   settings: "تنظیمات", menu: "منوی کیف پول خانواده",
   budgets: "بودجه‌های خانواده", goals: "اهداف مالی خانواده", recurring: "هزینه‌های تکرارشونده", reports: "گزارش‌ها و تحلیل مالی",
@@ -69,9 +70,11 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const [settingsSection, setSettingsSection] = useState<"categories"|"members"|"commissions"|"prices"|null>(null);
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [transactionPage, setTransactionPage] = useState(1);
   const [accountDialog, setAccountDialog] = useState(false);
   const [transactionDialog, setTransactionDialog] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
   const [error, setError] = useState("");
   const [revealDialog, setRevealDialog] = useState(false);
   const [revealedDetails, setRevealedDetails] = useState<{cardNumber:string|null;iban:string|null;accountNumber:string|null}|null>(null);
-  const [accountDraft, setAccountDraft] = useState({ bankName: "", accountType: "bank" as AccountType, initialBalance: "0", ownerMemberId: "", cardNumber: "", iban: "", accountNumber: "", paymentPriority: "1" });
+  const [accountDraft, setAccountDraft] = useState({ name: "", bankName: "", isBrokerage: false, initialBalance: "0", ownerMemberId: "", cardNumber: "", iban: "", accountNumber: "", paymentPriority: "1" });
   const [txDraft, setTxDraft] = useState({ type: "expense" as TransactionType, amount: "", fromAccountId: "", toAccountId: "", description: "", categoryId: "", transactionDate: today(), isBankTransfer: false, feeAmount: "" });
   const accounts = snapshot.accounts;
   const filtered = useMemo(() => snapshot.transactions.filter(t => {
@@ -87,6 +90,9 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
     const text = `${t.description ?? ""} ${t.category ?? ""} ${t.actor ?? ""} ${t.fromAccountName ?? ""} ${t.toAccountName ?? ""}`;
     return kindOk && text.toLocaleLowerCase().includes(search.toLocaleLowerCase());
   }), [snapshot.transactions, filter, search]);
+  const transactionPageSize = 20;
+  const transactionPageCount = Math.max(1, Math.ceil(filtered.length / transactionPageSize));
+  const pagedTransactions = filtered.slice((transactionPage - 1) * transactionPageSize, transactionPage * transactionPageSize);
   const monthlySaving = snapshot.totals.income - snapshot.totals.expense;
   const savingRate = snapshot.totals.income > 0 ? Math.round(monthlySaving / snapshot.totals.income * 100) : 0;
 
@@ -94,14 +100,14 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
   function openAccount(account?: WalletSnapshot["accounts"][number]) {
     setError(""); setEditingId(account?.id ?? null);
     setAccountDraft(account
-      ? { bankName: account.bankName ?? "", accountType: account.accountType as AccountType, initialBalance: account.initialBalance, ownerMemberId: account.ownerMemberId ?? "", cardNumber: "", iban: "", accountNumber: "", paymentPriority: String(account.paymentPriority ?? 1) }
-      : { bankName: "", accountType: "bank", initialBalance: "0", ownerMemberId: user.id, cardNumber: "", iban: "", accountNumber: "", paymentPriority: "1" });
+      ? { name: account.name, bankName: account.bankName ?? "", isBrokerage: account.isBrokerage, initialBalance: account.initialBalance, ownerMemberId: account.ownerMemberId ?? "", cardNumber: "", iban: "", accountNumber: "", paymentPriority: String(account.paymentPriority ?? 1) }
+      : { name: "", bankName: "", isBrokerage: false, initialBalance: "0", ownerMemberId: user.id, cardNumber: "", iban: "", accountNumber: "", paymentPriority: "1" });
     setAccountDialog(true);
   }
   async function saveAccount(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      if (editingId) await updateWalletAccountFn({ data: { id: editingId, bankName: accountDraft.bankName, accountType: accountDraft.accountType, ownerMemberId: accountDraft.ownerMemberId || null, cardNumber: accountDraft.cardNumber, iban: accountDraft.iban, accountNumber: accountDraft.accountNumber, paymentPriority: Number(accountDraft.paymentPriority) } });
+      if (editingId) await updateWalletAccountFn({ data: { id: editingId, name: accountDraft.name, bankName: accountDraft.bankName, isBrokerage: accountDraft.isBrokerage, ownerMemberId: accountDraft.ownerMemberId || null, cardNumber: accountDraft.cardNumber, iban: accountDraft.iban, accountNumber: accountDraft.accountNumber, paymentPriority: Number(accountDraft.paymentPriority) } });
       else await createWalletAccountFn({ data: { ...accountDraft, initialBalance: toEnglishDigits(accountDraft.initialBalance), ownerMemberId: accountDraft.ownerMemberId || null, paymentPriority: Number(accountDraft.paymentPriority) } });
       setAccountDialog(false); setEditingId(null); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "ذخیره حساب انجام نشد."); }
@@ -147,11 +153,11 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
 
     <div className="wallet-main">
       <header className="wallet-topbar"><div className="breadcrumb"><span className="text-muted-foreground">کیف پول خانواده</span><ChevronLeft size={13} className="text-muted-foreground"/><span className="font-medium">داشبورد</span></div>
-        <div className="topbar-actions"><span className="demo-badge">دفتر مالی واقعی</span><IconButton label="جستجوی تراکنش" icon={Search} onClick={() => openPanel("transactions")}/><IconButton label={dark ? "پوسته روشن" : "پوسته تیره"} icon={dark ? Sun : Moon} onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); }}/><IconButton label="یادآوری‌ها" icon={Bell} onClick={() => openPanel("reminders")}/><IconButton label="تنظیمات" icon={Settings2} onClick={() => openPanel("settings")}/><span className="topbar-divider"/><div className="topbar-member text-xs">{user.name}<span className="mt-1 block text-[9px] text-muted-foreground">{user.role==="admin"?"مدیر خانواده":"عضو خانواده"}</span></div><IconButton label="خروج از حساب" icon={ShieldCheck} onClick={async()=>{await logoutFn();window.location.assign("/login");}}/><div className="family-avatar"><Users size={16}/></div></div>
+        <div className="topbar-actions"><IconButton label="جستجوی تراکنش" icon={Search} onClick={() => openPanel("transactions")}/><IconButton label={dark ? "پوسته روشن" : "پوسته تیره"} icon={dark ? Sun : Moon} onClick={() => { const next = !dark; setDark(next); document.documentElement.classList.toggle("dark", next); }}/><IconButton label="یادآوری‌ها" icon={Bell} onClick={() => openPanel("reminders")}/><IconButton label="تنظیمات" icon={Settings2} onClick={() => openPanel("settings")}/><span className="topbar-divider"/><div className="topbar-member text-xs">{user.name}<span className="mt-1 block text-[9px] text-muted-foreground">{user.role==="admin"?"مدیر خانواده":"عضو خانواده"}</span></div><IconButton label="خروج از حساب" icon={ShieldCheck} onClick={async()=>{await logoutFn();window.location.assign("/login");}}/><div className="family-avatar"><Users size={16}/></div></div>
       </header>
 
       <main className="wallet-content">
-        <div className="page-heading"><div><h1>نمای کلی خانواده</h1><p className="page-subtitle">گزارش بر اساس اطلاعات ثبت‌شده در دفتر مالی · مبالغ به تومان</p></div><div className="heading-actions"><Button onClick={() => openTransaction("income")} disabled={accounts.length === 0}><Plus size={16}/>ثبت درآمد</Button><Button variant="outline" onClick={() => openTransaction("expense")} disabled={accounts.length === 0}><Plus size={16}/>ثبت هزینه</Button></div></div>
+        <div className="page-heading"><div><h1>نمای کلی خانواده</h1><p className="page-subtitle">گزارش بر اساس اطلاعات ثبت‌شده در دفتر مالی · مبالغ به تومان</p></div><div className="heading-actions"><Button className="transaction-action-income" onClick={() => openTransaction("income")} disabled={accounts.length === 0}><Plus size={16}/>ثبت درآمد</Button><Button className="transaction-action-expense" variant="outline" onClick={() => openTransaction("expense")} disabled={accounts.length === 0}><Plus size={16}/>ثبت هزینه</Button></div></div>
         {error && !accountDialog && !transactionDialog && <p className="form-error mb-3" role="alert">{error}</p>}
 
         <section className="metrics-grid" aria-label="خلاصه مالی واقعی">
@@ -172,7 +178,7 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
 
         <div className="activity-band">
           <section className="transactions-section"><div className="section-heading"><h2>تراکنش‌های اخیر</h2><Button variant="link" className="text-action" onClick={() => openPanel("transactions")}>همه تراکنش‌ها<ArrowLeft/></Button></div><TransactionTable transactions={snapshot.transactions.slice(0,5)} onOpen={() => openPanel("transactions")}/></section>
-          <section className="accounts-section"><div className="section-heading"><h2>حساب‌های بانکی</h2><Button variant="link" className="text-action" onClick={() => openPanel("accounts")}>همه حساب‌ها<ArrowLeft/></Button></div>{accounts.length ? accounts.slice(0,4).map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue">{(a.bankName || a.name).slice(0,2)}</span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}{a.ownerName ? ` · به نام ${a.ownerName}` : ""}{a.cardLast4 ? ` · کارت ••••${a.cardLast4}` : ""}{a.ibanLast4 ? ` · شبا ••••${a.ibanLast4}` : ""} · اولویت ${faNumber(a.paymentPriority)}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div></div>) : <div className="empty-state">هنوز حسابی ثبت نشده است.<Button className="mt-3" onClick={() => openAccount()}><Plus size={14}/>افزودن حساب</Button></div>}</section>
+          <section className="accounts-section"><div className="section-heading"><h2>حساب‌ها</h2><Button variant="link" className="text-action" onClick={() => openPanel("accounts")}>همه حساب‌ها<ArrowLeft/></Button></div>{accounts.length ? accounts.slice(0,4).map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue">{(a.bankName || a.name).slice(0,2)}</span><div className="account-copy">{a.name}<small>{a.isBrokerage ? (a.bankName ? `حساب کارگزاری · ${a.bankName}` : "حساب کارگزاری") : a.accountType === "cash" ? "کیف پول نقدی" : a.bankName || accountTypeLabels[a.accountType as AccountType]}{a.ownerName ? ` · به نام ${a.ownerName}` : ""}{a.cardLast4 ? ` · کارت ••••${a.cardLast4}` : ""}{a.ibanLast4 ? ` · شبا ••••${a.ibanLast4}` : ""}{a.accountType !== "cash" ? ` · اولویت ${faNumber(a.paymentPriority)}` : ""}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div></div>) : <div className="empty-state">هنوز حسابی ثبت نشده است.<Button className="mt-3" onClick={() => openAccount()}><Plus size={14}/>افزودن حساب</Button></div>}</section>
         </div>
 
         <div className="planning-band"><section className="planning-section"><div className="section-heading"><h2><Target size={15}/>بودجه ماهانه</h2><Button variant="link" className="text-action" onClick={() => openPanel("budgets")}>مدیریت<ArrowLeft/></Button></div>{planning.budgets.filter(item=>item.month===planning.month).length ? planning.budgets.filter(item=>item.month===planning.month).slice(0,2).map(item=><div key={item.id} className="account-record"><span className="bank-mark bank-blue"><Target size={14}/></span><div className="account-copy">{item.categoryName}<small>{money(item.spent)} از {money(item.amount)} تومان</small></div><div className="account-amount">{faNumber(Math.round(Number(item.amount)>0?item.spent/Number(item.amount)*100:0))}٪</div></div>) : <div className="empty-state">هنوز بودجه‌ای برای این ماه تعریف نشده است.</div>}</section><section className="planning-section"><div className="section-heading"><h2><Flag size={15}/>هدف پس‌انداز</h2><Button variant="link" className="text-action" onClick={() => openPanel("goals")}>مدیریت<ArrowLeft/></Button></div>{planning.goals.length ? planning.goals.slice(0,2).map(item=><div key={item.id} className="account-record"><span className="bank-mark bank-blue"><Flag size={14}/></span><div className="account-copy">{item.title}<small>{money(item.currentAmount)} از {money(item.targetAmount)} تومان</small></div><div className="account-amount">{faNumber(Math.round(item.progress))}٪</div></div>) : <div className="empty-state">هنوز هدف پس‌اندازی تعریف نشده است.</div>}</section><section className="planning-section"><div className="section-heading"><h2><CalendarDays size={15}/>پرداخت پیش رو</h2><Button variant="link" className="text-action" onClick={() => openPanel("reminders")}>مشاهده<ArrowLeft/></Button></div>{portfolio.debts.flatMap(debt => debt.installments.filter(item => item.status !== "paid").map(item => ({...item, debtTitle: debt.title, debtType: debt.type}))).sort((a,b) => a.dueDate.localeCompare(b.dueDate)).slice(0,2).map(item => <div key={item.id} className="account-record"><span className="bank-mark bank-blue"><CalendarDays size={14}/></span><div className="account-copy">{item.debtTitle}<small>{item.debtType === "payable" ? "قسط بدهی" : "وصول طلب"} · {jalaliDate(item.dueDate)}</small></div><div className="account-amount">{money(item.amount)}<small>تومان</small></div></div>)}{portfolio.debts.every(debt => debt.installments.every(item => item.status === "paid")) && <div className="empty-state">قسط سررسیدداری ثبت نشده است.</div>}</section></div>
@@ -184,23 +190,40 @@ export function WalletDashboard({ snapshot, portfolio, planning, reports, catego
 
     <Dialog open={panel !== null} onOpenChange={open => {if(!open)setPanel(null);}}>
       <DialogContent className={`wallet-dialog wallet-panel-dialog ${panel === "transactions" || panel === "reports" || panel === "accounts" || panel === "budgets" || panel === "goals" || panel === "recurring" ? "wide-dialog" : panel === "menu" ? "mobile-menu-dialog" : ""}`} dir="rtl">
-        <div><span className="demo-badge">{panel === "accounts" ? "حساب‌های واقعی" : panel === "transactions" ? "دفتر مالی واقعی" : panel === "reports" ? "گزارش بر اساس داده‌های واقعی" : "بخش برنامه"}</span><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : panel === "reports" ? "تحلیل درآمد، هزینه، گردش حساب، سرمایه‌گذاری، دارایی خالص و جستجوی پیشرفته." : panel === "budgets" ? "بودجه‌های ماه جاری در برابر هزینه‌های واقعی ثبت‌شده." : panel === "goals" ? "پیشرفت اهداف پس‌انداز خانواده." : panel === "recurring" ? "پرداخت‌های برنامه‌ریزی‌شده؛ ثبت پرداخت، یک هزینه واقعی در دفتر مالی ایجاد می‌کند." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
+        <div><DialogTitle>{panel ? panelTitles[panel] : ""}</DialogTitle><DialogDescription className="dialog-subtitle">{panel === "accounts" ? "حساب‌های فعال خانواده؛ موجودی بر اساس مانده اولیه و تراکنش‌ها محاسبه می‌شود." : panel === "transactions" ? "سوابق واقعی ثبت‌شده در پایگاه داده." : panel === "reports" ? "تحلیل درآمد، هزینه، گردش حساب، سرمایه‌گذاری، دارایی خالص و جستجوی پیشرفته." : panel === "budgets" ? "بودجه‌های ماه جاری در برابر هزینه‌های واقعی ثبت‌شده." : panel === "goals" ? "پیشرفت اهداف پس‌انداز خانواده." : panel === "recurring" ? "پرداخت‌های برنامه‌ریزی‌شده؛ ثبت پرداخت، یک هزینه واقعی در دفتر مالی ایجاد می‌کند." : "این بخش هنوز به دفتر مالی متصل نشده است."}</DialogDescription></div>
 
-        {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button><Button variant="outline" onClick={() => openTransaction("transfer")} disabled={accounts.length < 2}><ArrowLeftRight size={15}/>انتقال بین حساب‌ها</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.bankName || accountTypeLabels[a.accountType as AccountType]}{a.ownerName ? ` · ${a.ownerName}` : ""}{a.cardLast4 ? ` · کارت ••••${a.cardLast4}` : ""}{a.ibanLast4 ? ` · شبا ••••${a.ibanLast4}` : ""} · اولویت {faNumber(a.paymentPriority)}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => void revealAccountDetails(a.id)} disabled={busy}>دفترچه شماره‌ها</Button><Button variant="ghost" size="sm" onClick={() => openAccount(a)}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
-        {panel === "reports" && <ReportsPanel initial={reports} accounts={accounts}/>} {panel === "transactions" && <><div className="list-toolbar"><div className="flex flex-wrap gap-2"><Button onClick={() => openTransaction("income")} disabled={!accounts.length}><Plus size={15}/>درآمد</Button><Button variant="outline" onClick={() => openTransaction("expense")} disabled={!accounts.length}><Plus size={15}/>هزینه</Button></div><label className="search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => setSearch(e.target.value)}/></label><select className="form-input max-w-36" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال‌ها</option></select></div><TransactionTable transactions={filtered} onOpen={() => {}}/><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · مبالغ به تومان</p></>}
-        {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh} section={panel === "assets" ? "assets" : "debts"}/>} {(panel === "budgets" || panel === "goals" || panel === "recurring") && <PlanningPanel planning={planning} accounts={accounts} categories={categories} onRefresh={refresh} section={panel === "budgets" ? "budgets" : panel === "goals" ? "goals" : "recurring"}/>} {panel === "settings" && <div className="grid gap-5">{user.role === "admin" && <><CategoriesPanel/><MembersPanel/></>}<PriceSourcesPanel assets={portfolio.assets.map(a=>({id:a.id,name:a.name}))} onRefresh={refresh}/></div>}{panel === "menu" && <nav className="mobile-menu-list" aria-label="همه بخش‌های کیف پول">{navGroups.flatMap(group => group.items).map(item => <Button key={item.label} variant={item.active ? "navigationActive" : "navigation"} className="wallet-navigation" onClick={() => openPanel(item.panel ?? null)}><item.icon strokeWidth={1.7}/><span>{item.label}</span></Button>)}</nav>}
+        {panel === "accounts" && <><div className="form-actions"><Button onClick={() => openAccount()}><Plus size={15}/>افزودن حساب جدید</Button><Button variant="outline" onClick={() => openTransaction("transfer")} disabled={accounts.length < 2}><ArrowLeftRight size={15}/>انتقال بین حساب‌ها</Button></div>{accounts.length ? accounts.map(a => <div className="account-record" key={a.id}><span className="bank-mark bank-blue"><Landmark size={15}/></span><div className="account-copy">{a.name}<small>{a.isBrokerage ? (a.bankName ? `حساب کارگزاری · ${a.bankName}` : "حساب کارگزاری") : a.accountType === "cash" ? "کیف پول نقدی" : a.bankName || accountTypeLabels[a.accountType as AccountType]}{a.ownerName ? ` · ${a.ownerName}` : ""}{a.cardLast4 ? ` · کارت ••••${a.cardLast4}` : ""}{a.ibanLast4 ? ` · شبا ••••${a.ibanLast4}` : ""} · اولویت {faNumber(a.paymentPriority)}</small></div><div className="account-amount">{money(a.balance)}<small>تومان</small></div><div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => void revealAccountDetails(a.id)} disabled={busy}>دفترچه شماره‌ها</Button><Button variant="ghost" size="sm" onClick={() => openAccount(a)} disabled={a.accountType === "cash"}>ویرایش</Button><Button variant="ghost" size="sm" onClick={() => void archiveAccount(a.id)} disabled={busy || (a.accountType === "cash" && a.name === "کیف پول نقدی")}>غیرفعال‌سازی</Button></div></div>) : <div className="empty-state">حسابی ثبت نشده است.</div>}</>}
+        {panel === "reports" && <ReportsPanel initial={reports} accounts={accounts}/>} {panel === "transactions" && <><div className="transaction-toolbar"><label className="search-field transaction-search-field"><Search size={15}/><input className="form-input" placeholder="شرح، دسته‌بندی، حساب یا ثبت‌کننده…" value={search} onChange={e => {setSearch(e.target.value);setTransactionPage(1);}}/></label><select className="form-input transaction-filter" value={filter} onChange={e => {setFilter(e.target.value);setTransactionPage(1);}}><option value="all">همه انواع</option><option value="income">درآمد</option><option value="expense">هزینه</option><option value="transfer">انتقال‌ها</option></select><Button className="transaction-action-income" onClick={() => openTransaction("income")} disabled={!accounts.length}><Plus size={15}/>ثبت درآمد</Button><Button className="transaction-action-expense" variant="outline" onClick={() => openTransaction("expense")} disabled={!accounts.length}><Plus size={15}/>ثبت هزینه</Button></div><TransactionTable transactions={pagedTransactions} onOpen={() => {}}/><div className="transaction-list-footer"><p className="text-[10px] text-muted-foreground">{faNumber(filtered.length)} تراکنش · نمایش {faNumber(pagedTransactions.length)} مورد در این صفحه</p><div className="transaction-pagination"><Button type="button" size="sm" variant="outline" disabled={transactionPage<=1} onClick={()=>setTransactionPage(page=>Math.max(1,page-1))}>صفحه قبل</Button><span>صفحه {faNumber(transactionPage)} از {faNumber(transactionPageCount)}</span><Button type="button" size="sm" variant="outline" disabled={transactionPage>=transactionPageCount} onClick={()=>setTransactionPage(page=>Math.min(transactionPageCount,page+1))}>صفحه بعد</Button></div></div></>}
+        {(panel === "assets" || panel === "reminders") && <AssetsDebtsPanel portfolio={portfolio} accounts={accounts} onRefresh={refresh} section={panel === "assets" ? "assets" : "debts"}/>} {(panel === "budgets" || panel === "goals" || panel === "recurring") && <PlanningPanel planning={planning} accounts={accounts} categories={categories} onRefresh={refresh} section={panel === "budgets" ? "budgets" : panel === "goals" ? "goals" : "recurring"}/>} {panel === "settings" && <div className="grid gap-4">
+          {!settingsSection ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {user.role === "admin" && <>
+              <button type="button" onClick={()=>setSettingsSection("categories")} className="rounded-xl border p-4 text-right hover:border-primary/60 transition-colors"><strong className="block">مدیریت دسته‌بندی تراکنش‌ها</strong><span className="mt-1 block text-xs text-muted-foreground">تعریف و ویرایش دسته‌های درآمد و هزینه</span></button>
+              <button type="button" onClick={()=>setSettingsSection("members")} className="rounded-xl border p-4 text-right hover:border-primary/60 transition-colors"><strong className="block">حساب‌های اعضای خانواده</strong><span className="mt-1 block text-xs text-muted-foreground">مدیریت اعضا و دسترسی‌های خانواده</span></button>
+              <button type="button" onClick={()=>setSettingsSection("commissions")} className="rounded-xl border p-4 text-right hover:border-primary/60 transition-colors"><strong className="block">نرخ کارمزد معاملات بورسی</strong><span className="mt-1 block text-xs text-muted-foreground">تنظیم کارمزد خرید و فروش سهام و صندوق</span></button>
+            </>}
+            <button type="button" onClick={()=>setSettingsSection("prices")} className="rounded-xl border p-4 text-right hover:border-primary/60 transition-colors"><strong className="block">منابع قیمت آنلاین</strong><span className="mt-1 block text-xs text-muted-foreground">مدیریت Iran Market، TSETMC و منابع سفارشی</span></button>
+          </div> : <>
+            <button type="button" onClick={()=>setSettingsSection(null)} className="text-sm text-primary text-right w-fit">← بازگشت به تنظیمات</button>
+            {settingsSection === "categories" && user.role === "admin" && <CategoriesPanel/>}
+            {settingsSection === "members" && user.role === "admin" && <><p className="text-xs text-muted-foreground">مدیریت اعضا و دسترسی‌های خانواده. حساب‌های بانکی و کیف پول نقدی از بخش «حساب‌ها» مدیریت می‌شوند.</p><MembersPanel/></>}
+            {settingsSection === "commissions" && user.role === "admin" && <PortfolioCommissionSettings initialRates={portfolio.commissionSettings}/>}
+            {settingsSection === "prices" && <PriceSourcesPanel assets={portfolio.assets.map(a=>({id:a.id,name:a.name,type:a.type,purity:a.purity}))} onRefresh={refresh}/>}
+          </>}
+        </div>}{panel === "menu" && <nav className="mobile-menu-list" aria-label="همه بخش‌های کیف پول">{navGroups.flatMap(group => group.items).map(item => <Button key={item.label} variant={item.active ? "navigationActive" : "navigation"} className="wallet-navigation" onClick={() => openPanel(item.panel ?? null)}><item.icon strokeWidth={1.7}/><span>{item.label}</span></Button>)}</nav>}
 
       </DialogContent>
     </Dialog>
 
-    <Dialog open={accountDialog} onOpenChange={setAccountDialog}><DialogContent className="wallet-dialog" dir="rtl"><DialogTitle>{editingId ? "ویرایش حساب" : "افزودن حساب بانکی"}</DialogTitle><DialogDescription className="dialog-subtitle">حساب متعلق به خانواده است؛ نام ثبت‌کننده تراکنش‌ها جداگانه ذخیره می‌شود.</DialogDescription><form onSubmit={saveAccount} className="grid gap-3">
+    <Dialog open={accountDialog} onOpenChange={setAccountDialog}><DialogContent className="wallet-dialog" dir="rtl"><DialogTitle>{editingId ? "ویرایش حساب" : "افزودن حساب جدید"}</DialogTitle><DialogDescription className="dialog-subtitle">حساب متعلق به خانواده است؛ نام ثبت‌کننده تراکنش‌ها جداگانه ذخیره می‌شود.</DialogDescription><form onSubmit={saveAccount} className="grid gap-3">
+      <Field label="نام نمایشی حساب"><input className="form-input" required minLength={2} maxLength={150} value={accountDraft.name} onChange={e=>setAccountDraft({...accountDraft,name:e.target.value})} placeholder="مثلاً جت کارت"/></Field>
+      <label className="flex items-center gap-2 rounded-xl border p-3 text-sm"><input type="checkbox" checked={accountDraft.isBrokerage} onChange={e=>setAccountDraft({...accountDraft,isBrokerage:e.target.checked,ownerMemberId:e.target.checked && !accountDraft.bankName && !accountDraft.cardNumber && !accountDraft.iban && !accountDraft.accountNumber ? "" : e.target.checked ? accountDraft.ownerMemberId : user.id})}/>این حساب مربوط به کارگزاری است</label>
       <Field label="شماره کارت"><input className="form-input" inputMode="numeric" value={accountDraft.cardNumber} placeholder={editingId && snapshot.accounts.find(a=>a.id===editingId)?.cardLast4 ? `ثبت‌شده •••• ${snapshot.accounts.find(a=>a.id===editingId)?.cardLast4}` : "۱۶ رقم شماره کارت"} onChange={e=>{const cardNumber=e.target.value;const detected=detectIranianBank(cardNumber,accountDraft.iban);setAccountDraft({...accountDraft,cardNumber,...(detected.bankName?{bankName:detected.bankName}:{})});}}/></Field>
       <Field label="شماره شبا"><input className="form-input" dir="ltr" value={accountDraft.iban} placeholder={editingId && snapshot.accounts.find(a=>a.id===editingId)?.ibanLast4 ? `ثبت‌شده •••• ${snapshot.accounts.find(a=>a.id===editingId)?.ibanLast4}` : "IR یا ارقام شماره شبا"} onChange={e=>{const iban=e.target.value;const detected=detectIranianBank(accountDraft.cardNumber,iban);setAccountDraft({...accountDraft,iban,...(detected.bankName?{bankName:detected.bankName}:{})});}}/></Field>
       <Field label="شماره حساب"><input className="form-input" value={accountDraft.accountNumber} placeholder={editingId && snapshot.accounts.find(a=>a.id===editingId)?.accountNumberLast4 ? `ثبت‌شده •••• ${snapshot.accounts.find(a=>a.id===editingId)?.accountNumberLast4}` : "شماره حساب بانکی"} onChange={e=>setAccountDraft({...accountDraft,accountNumber:e.target.value})}/></Field>
-      <Field label="نام بانک (در صورت تشخیص‌ندادن، دستی وارد کنید)"><input className="form-input" required={accountDraft.accountType==="bank"} maxLength={100} value={accountDraft.bankName} onChange={e=>setAccountDraft({...accountDraft,bankName:e.target.value})} placeholder="بانک سامان، بانک ملی و…"/></Field>
-      <Field label="به نامِ کدام عضو خانواده؟"><select className="form-input" required value={accountDraft.ownerMemberId} onChange={e=>setAccountDraft({...accountDraft,ownerMemberId:e.target.value})}><option value="">انتخاب صاحب حساب</option>{snapshot.members.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></Field>
+      {(() => { const existing = snapshot.accounts.find(a => a.id === editingId); const hasBankDetails = Boolean(accountDraft.cardNumber || accountDraft.iban || accountDraft.accountNumber || existing?.cardLast4 || existing?.ibanLast4 || existing?.accountNumberLast4); const label = accountDraft.isBrokerage && !hasBankDetails ? "نام کارگزاری" : "نام بانک"; return <Field label={label}><input className="form-input" required maxLength={100} value={accountDraft.bankName} onChange={e=>setAccountDraft({...accountDraft,bankName:e.target.value})} placeholder={accountDraft.isBrokerage && !hasBankDetails ? "مثلاً مفید، آگاه و…" : "مثلاً بانک ملی، بانک سامان و…"}/></Field>; })()}
+      <Field label="به نامِ کدام عضو خانواده؟"><select className="form-input" required={!accountDraft.isBrokerage} value={accountDraft.ownerMemberId} onChange={e=>setAccountDraft({...accountDraft,ownerMemberId:e.target.value})}><option value="">انتخاب صاحب حساب</option>{snapshot.members.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></Field>
       <Field label="اولویت پرداخت (عدد کمتر = نمایش بالاتر)"><input className="form-input" type="number" min="1" max="99" required value={accountDraft.paymentPriority} onChange={e=>setAccountDraft({...accountDraft,paymentPriority:e.target.value})}/></Field>
-      <Field label="نوع حساب"><select className="form-input" value={accountDraft.accountType} onChange={e=>setAccountDraft({...accountDraft,accountType:e.target.value as AccountType})}><option value="bank">حساب بانکی</option><option value="cash">وجه نقد</option><option value="wallet">کیف پول</option><option value="other">سایر</option></select></Field>
+      
       {!editingId && <Field label="موجودی اولیه (تومان)"><input className="form-input" required inputMode="numeric" value={accountDraft.initialBalance} onChange={e=>setAccountDraft({...accountDraft,initialBalance:e.target.value})}/></Field>}
       <p className="text-[11px] text-muted-foreground">شماره‌های کامل به‌صورت رمزگذاری‌شده ذخیره می‌شوند و در فهرست حساب‌ها فقط چهار رقم پایانی نمایش داده می‌شود. تشخیص بانک بر اساس شماره کارت یا شبا انجام می‌شود؛ شماره حساب به‌تنهایی معیار قابل‌اتکایی برای تشخیص بانک نیست.</p>
       {error && <p className="form-error">{error}</p>}<div className="form-actions"><Button type="button" variant="outline" onClick={()=>setAccountDialog(false)}>انصراف</Button><Button type="submit" disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره حساب"}</Button></div></form></DialogContent></Dialog>
@@ -221,5 +244,49 @@ function TransactionTable({transactions,onOpen}:{transactions:WalletSnapshot["tr
   if (!transactions.length) return <div className="empty-state">هنوز تراکنشی ثبت نشده است. پس از ثبت اولین درآمد، هزینه یا انتقال، سوابق اینجا نمایش داده می‌شود.</div>;
   return <div className="overflow-x-auto"><table className="transaction-table"><thead><tr><th>شرح تراکنش</th><th>مبلغ (تومان)</th><th>نوع</th><th>حساب</th><th>تاریخ</th></tr></thead><tbody>{transactions.map(t=><tr key={t.id}><td><button className="transaction-description text-right" onClick={()=>onOpen(t.id)}><span className={`transaction-symbol ${t.type === "income" ? "bg-income-soft text-income" : t.type === "expense" ? "bg-expense-soft text-expense" : "bg-secondary text-secondary-foreground"}`}>{t.type === "income" ? <ArrowDownLeft/> : t.type === "expense" ? <ShoppingBag/> : <ArrowLeftRight/>}</span><span className="transaction-copy">{t.description || "بدون شرح"}<small>{t.category || "بدون دسته‌بندی"} · {t.actor || "ثبت‌کننده نامشخص"}</small></span></button></td><td><span className={`amount-number ${t.type === "income" ? "text-income" : t.type === "expense" ? "text-expense" : ""}`}>{t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}{money(t.amount)}</span></td><td><span className="transaction-type">{transactionLabels[t.type as TransactionType] ?? t.type}</span></td><td>{t.type === "transfer" ? `${t.fromAccountName ?? "—"} ← ${t.toAccountName ?? "—"}` : t.type === "income" ? t.toAccountName ?? "—" : t.fromAccountName ?? "—"}</td><td className="text-[10px] text-muted-foreground">{jalaliDate(t.transactionDate)}</td></tr>)}</tbody></table></div>;
 }
+
+function PortfolioCommissionSettings({ initialRates }: { initialRates: PortfolioSnapshot["commissionSettings"] }) {
+  const [rates, setRates] = useState({
+    stockRoundTripFeeRate: String(initialRates.stockRoundTripFeeRate),
+    fundEquityRoundTripFeeRate: String(initialRates.fundEquityRoundTripFeeRate),
+    fundMixedRoundTripFeeRate: String(initialRates.fundMixedRoundTripFeeRate),
+    fundGoldRoundTripFeeRate: String(initialRates.fundGoldRoundTripFeeRate),
+    fundFixedIncomeRoundTripFeeRate: String(initialRates.fundFixedIncomeRoundTripFeeRate),
+  });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setMessage(""); setError("");
+    try {
+      const normalized = Object.fromEntries(Object.entries(rates).map(([key, value]) => [key, toEnglishDigits(value)])) as typeof rates;
+      const result = await savePortfolioTradeSettingsFn({ data: normalized });
+      setRates({
+        stockRoundTripFeeRate: String(result.stockRoundTripFeeRate),
+        fundEquityRoundTripFeeRate: String(result.fundEquityRoundTripFeeRate),
+        fundMixedRoundTripFeeRate: String(result.fundMixedRoundTripFeeRate),
+        fundGoldRoundTripFeeRate: String(result.fundGoldRoundTripFeeRate),
+        fundFixedIncomeRoundTripFeeRate: String(result.fundFixedIncomeRoundTripFeeRate),
+      });
+      setMessage("نرخ‌های کارمزد ذخیره شد.");
+    } catch (e) { setError(e instanceof Error ? e.message : "ذخیره نرخ‌ها انجام نشد."); }
+    finally { setBusy(false); }
+  }
+  const rateField = (key: keyof typeof rates, label: string) => <Field label={label}>
+    <input className="form-input" required type="text" inputMode="decimal" value={rates[key]} onChange={e=>setRates({...rates,[key]:e.target.value})}/>
+  </Field>;
+  return <section className="rounded-xl border p-4 grid gap-3">
+    <div><h3 className="font-semibold">نرخ کل کارمزد رفت‌وبرگشت معاملات</h3><p className="text-xs text-muted-foreground mt-1">این نرخ مجموع کارمزد خرید و فروش است. کل آن هنگام خرید به بهای تمام‌شده اضافه و از همان ابتدا در سود و زیان لحاظ می‌شود؛ هنگام فروش دوباره کسر نمی‌شود. مقادیر بر اساس درصد هستند.</p></div>
+    <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {rateField("stockRoundTripFeeRate","سهام · مجموع خرید و فروش (%)")}
+      {rateField("fundEquityRoundTripFeeRate","صندوق ETF سهامی (%)")}
+      {rateField("fundMixedRoundTripFeeRate","صندوق ETF مختلط (%)")}
+      {rateField("fundGoldRoundTripFeeRate","صندوق طلا و کالایی (%)")}
+      {rateField("fundFixedIncomeRoundTripFeeRate","صندوق درآمد ثابت (%)")}
+      <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><Button type="submit" disabled={busy}>{busy ? "در حال ذخیره..." : "ذخیره نرخ کارمزد"}</Button>{message&&<span className="text-sm text-income">{message}</span>}{error&&<span className="text-sm text-expense">{error}</span>}</div>
+    </form>
+  </section>;
+}
+
 function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="form-field">{label}{children}</label>;
 }

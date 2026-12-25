@@ -41,7 +41,7 @@ async function assertPublicDestination(hostname: string): Promise<void> {
 
 export async function listPriceSources() {
   const rows = await db.select({
-    id: priceSources.id, assetId: priceSources.assetId, assetName: assets.name,
+    id: priceSources.id, assetId: priceSources.assetId, assetName: assets.name, assetType: assets.type,
     name: priceSources.name, url: priceSources.url, jsonPath: priceSources.jsonPath, provider: priceSources.provider, externalSymbol: priceSources.externalSymbol,
     isActive: priceSources.isActive, lastFetchedAt: priceSources.lastFetchedAt,
     lastError: priceSources.lastError,
@@ -88,18 +88,37 @@ export async function fetchPriceSource(sourceId: string) {
   try {
     let payload: unknown;
     if (source.provider === "tabloo") {
-      const response = await fetch("https://raw.githubusercontent.com/hidevs/tabloo/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error(`دریافت Tabloo ناموفق بود: HTTP ${response.status}`);
+      const response = await fetch("https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/latest-toman.json", { cache: "no-store", signal: AbortSignal.timeout(12000), headers: { accept: "application/json" } });
+      if (!response.ok) throw new Error(`دریافت Iran Market ناموفق بود: HTTP ${response.status}`);
       payload = await response.json();
-      const data = (payload as { data?: Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }> }).data ?? [];
-      const quote = data.find((item) => item.symbol === source.externalSymbol);
-      if (!quote || quote.stale || !(Number(quote.price) > 0)) throw new Error("قیمت معتبر و تازه برای این نماد در Tabloo پیدا نشد.");
+      const marketData = (payload as { data?: { categories?: Record<string, Array<{ symbol?: string; price?: number; currency?: string; stale?: boolean }>> } }).data;
+      const categories = marketData?.categories;
+      if (!categories || typeof categories !== "object" || Array.isArray(categories)) throw new Error("ساختار پاسخ Iran Market معتبر نیست؛ انتظار data.categories می‌رفت.");
+      const data = Object.values(categories).flat().filter((item) => item && typeof item === "object");
+      const [linkedAsset] = await db.select({ type: assets.type, purity: assets.purity })
+        .from(assets).where(eq(assets.id, assetId)).limit(1);
+      const requestedSymbol = source.externalSymbol.trim();
+      const purity = Number(linkedAsset?.purity);
+      const isGold = linkedAsset?.type === "gold";
+      const normalizedSymbol = isGold
+        ? purity === 18 ? "GOLD_18K_IRR" : "GOLD_24K_IRR"
+        : requestedSymbol === "COIN_QUARTER-IRR" ? "COIN_QUARTER_IRR" : requestedSymbol;
+      const quote = data.find((item) => item.symbol === normalizedSymbol);
+      if (!quote) throw new Error(isGold
+        ? `قیمت مرجع طلای عیار ${purity || "نامشخص"} از Iran Market پیدا نشد؛ نماد مرجع ${normalizedSymbol} است.`
+        : `نماد ${requestedSymbol} در داده‌های فعلی Iran Market وجود ندارد. شناسه صحیح ربع‌سکه COIN_QUARTER_IRR است.`);
+      if (quote.stale) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market قدیمی است؛ آخرین زمان ثبت: ${quote.timestamp_tehran ?? quote.timestamp ?? "نامشخص"}.`);
+      if (!(Number(quote.price) > 0)) throw new Error(`قیمت نماد ${normalizedSymbol} در Iran Market معتبر نیست.`);
       let price = Number(quote.price);
+      // قیمت‌های مرجع ۱۸ و ۲۴ عیار به‌صورت مستقیم استفاده می‌شوند؛
+      // عیارهای دیگر بر مبنای قیمت هر گرم طلای ۲۴ عیار ارزش‌گذاری می‌شوند.
+      if (isGold && purity > 0 && purity !== 18 && purity !== 24) price *= purity / 24;
       if (quote.currency === "USD") {
         const dollar = data.find((item) => item.symbol === "USD_IRR_FREE" && item.currency === "IRT" && !item.stale);
-        if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت رمزارز در Tabloo موجود نیست.");
+        if (!dollar || !(Number(dollar.price) > 0)) throw new Error("نرخ دلار آزاد برای تبدیل قیمت دلاری در Iran Market موجود نیست.");
         price *= Number(dollar.price);
       } else if (quote.currency === "IRR") price /= 10;
+      else if (quote.currency !== "IRT") throw new Error(`واحد پول ${quote.currency ?? "نامشخص"} برای تبدیل خودکار به تومان پشتیبانی نمی‌شود.`);
       await db.transaction(async (tx) => {
         await tx.insert(assetPrices).values({ id: id(), assetId, sourceId: source.id, price: price.toFixed(2), recordedAt: new Date() });
         await tx.update(priceSources).set({ lastFetchedAt: new Date(), lastError: null }).where(eq(priceSources.id, source.id));

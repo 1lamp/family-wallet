@@ -43,6 +43,41 @@
       "when": 1797612000000,
       "tag": "0005_asset_types_and_account_types",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797960000000,
+      "tag": "0006_cash_and_brokerage_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1798046400000,
+      "tag": "0007_portfolio_trade_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1798132800000,
+      "tag": "0008_round_trip_commission_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1798219200000,
+      "tag": "0009_automatic_market_quotes_and_fixed_coins",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1798305600000,
+      "tag": "0010_recurring_installment_schedules",
+      "breakpoints": true
     }
   ]
 }

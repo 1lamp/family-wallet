@@ -39,7 +39,8 @@ export const accounts = mysqlTable("accounts", {
   ibanLast4: varchar("iban_last4", { length: 4 }),
   accountNumberLast4: varchar("account_number_last4", { length: 4 }),
   paymentPriority: int("payment_priority").notNull().default(1),
-  accountType: mysqlEnum("account_type", ["bank", "wallet"]).notNull(),
+  accountType: mysqlEnum("account_type", ["bank", "cash"]).notNull(),
+  isBrokerage: boolean("is_brokerage").notNull().default(false),
   initialBalance: decimal("initial_balance", {
     precision: 20,
     scale: 2,
@@ -49,6 +50,7 @@ export const accounts = mysqlTable("accounts", {
 }, (table) => [
   index("accounts_owner_priority_idx").on(table.ownerMemberId, table.paymentPriority),
 ]);
+
 
 // دسته‌بندی‌ها
 export const categories = mysqlTable("categories", {
@@ -130,10 +132,12 @@ export const assets = mysqlTable("assets", {
   name: varchar("name", { length: 150 }).notNull(),
 
   symbol: varchar("symbol", { length: 50 }),
+  externalSymbol: varchar("external_symbol", { length: 100 }),
 
   type: mysqlEnum("type", ["gold", "coin", "crypto", "fund", "stock", "currency", "other"]).notNull(),
-  coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram"]),
+  coinKind: mysqlEnum("coin_kind", ["full", "half", "quarter", "gram", "emami", "bahar"]),
   fundMarket: mysqlEnum("fund_market", ["listed", "unlisted"]),
+  fundCategory: mysqlEnum("fund_category", ["equity", "mixed", "gold_commodity", "fixed_income"]),
   priceBasis: mysqlEnum("price_basis", ["nav_issue", "nav_redeem", "nav_statistical"]),
 
   unit: varchar("unit", { length: 30 }).notNull(),
@@ -352,6 +356,8 @@ export const budgets = mysqlTable("budgets", {
 export const recurringExpenses = mysqlTable("recurring_expenses", {
   id: varchar("id", { length: 36 }).primaryKey(),
   title: varchar("title", { length: 150 }).notNull(),
+  personName: varchar("person_name", { length: 150 }),
+  installmentCount: int("installment_count"),
   amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
   accountId: varchar("account_id", { length: 36 }).notNull()
     .references(() => accounts.id, { onDelete: "restrict" }),
@@ -366,6 +372,22 @@ export const recurringExpenses = mysqlTable("recurring_expenses", {
   index("recurring_expenses_active_idx").on(table.isActive),
 ]);
 
+// اقساط تعهدات دوره‌ای؛ مبلغ هر سررسید مستقل و قابل ویرایش است
+export const recurringExpenseInstallments = mysqlTable("recurring_expense_installments", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  recurringExpenseId: varchar("recurring_expense_id", { length: 36 }).notNull().references(() => recurringExpenses.id, { onDelete: "cascade" }),
+  installmentNumber: int("installment_number").notNull(),
+  amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
+  dueDate: date("due_date").notNull(),
+  status: mysqlEnum("status", ["pending", "paid", "overdue"]).notNull().default("pending"),
+  paidAt: timestamp("paid_at"),
+  ledgerTransactionId: varchar("ledger_transaction_id", { length: 36 }).references(() => transactions.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("recurring_expense_installment_number_unique").on(table.recurringExpenseId, table.installmentNumber),
+  index("recurring_expense_installments_due_idx").on(table.dueDate),
+]);
+
 // اهداف پس‌انداز
 export const savingsGoals = mysqlTable("savings_goals", {
   id: varchar("id", { length: 36 }).primaryKey(),
@@ -378,3 +400,19 @@ export const savingsGoals = mysqlTable("savings_goals", {
 }, (table) => [
   index("savings_goals_status_idx").on(table.status),
 ]);
+
+
+// نرخ‌های کارمزد معاملات پرتفوی (درصد)
+export const portfolioTradeSettings = mysqlTable("portfolio_trade_settings", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  stockRoundTripFeeRate: decimal("stock_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("1.2512"),
+  fundEquityRoundTripFeeRate: decimal("fund_equity_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.4695"),
+  fundMixedRoundTripFeeRate: decimal("fund_mixed_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.25375"),
+  fundGoldRoundTripFeeRate: decimal("fund_gold_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.24"),
+  fundFixedIncomeRoundTripFeeRate: decimal("fund_fixed_income_round_trip_fee_rate", { precision: 9, scale: 6 }).notNull().default("0.075"),
+  stockBuyFeeRate: decimal("stock_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  stockSellFeeRate: decimal("stock_sell_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  fundBuyFeeRate: decimal("fund_buy_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  fundSellFeeRate: decimal("fund_sell_fee_rate", { precision: 9, scale: 6 }).notNull().default("0"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

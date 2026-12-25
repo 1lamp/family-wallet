@@ -12,8 +12,9 @@ import {
 } from "./ledger.server";
 
 const accountFields = {
+  name: z.string().trim().min(2).max(150),
   bankName: z.string().trim().max(100).default(""),
-  accountType: z.enum(["bank", "wallet"]),
+  isBrokerage: z.boolean().default(false),
   ownerMemberId: z.string().uuid().nullable(),
   cardNumber: z.string().max(32).default(""),
   iban: z.string().max(40).default(""),
@@ -24,7 +25,8 @@ const accountSchema = z.object({
   ...accountFields,
   initialBalance: z.string().regex(/^\d{1,15}$/),
 }).superRefine((value, context) => {
-  if (value.accountType === "bank" && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
+  if (!value.isBrokerage && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
+  if (!value.isBrokerage && !value.bankName.trim()) context.addIssue({ code: "custom", path: ["bankName"], message: "نام بانک را وارد کنید." });
   if (value.cardNumber.trim() && !isValidIranianCard(value.cardNumber)) context.addIssue({ code: "custom", path: ["cardNumber"], message: "شماره کارت معتبر نیست." });
   if (value.iban.trim() && !isValidIranianSheba(value.iban)) context.addIssue({ code: "custom", path: ["iban"], message: "شماره شبا معتبر نیست." });
 });
@@ -58,7 +60,8 @@ export const createWalletAccountFn = createServerFn({ method: "POST" })
 
 export const updateWalletAccountFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid(), ...accountFields }).superRefine((value, context) => {
-    if (value.accountType === "bank" && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
+    if (!value.isBrokerage && !value.ownerMemberId) context.addIssue({ code: "custom", path: ["ownerMemberId"], message: "صاحب حساب را انتخاب کنید." });
+    if (!value.isBrokerage && !value.bankName.trim()) context.addIssue({ code: "custom", path: ["bankName"], message: "نام بانک را وارد کنید." });
     if (value.cardNumber.trim() && !isValidIranianCard(value.cardNumber)) context.addIssue({ code: "custom", path: ["cardNumber"], message: "شماره کارت معتبر نیست." });
     if (value.iban.trim() && !isValidIranianSheba(value.iban)) context.addIssue({ code: "custom", path: ["iban"], message: "شماره شبا معتبر نیست." });
   }))
@@ -75,3 +78,4 @@ export const createLedgerTransactionFn = createServerFn({ method: "POST" })
 export const getWalletAccountIdentifiersFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => { await requireUser(); return getWalletAccountIdentifiers(data.id); });
+
