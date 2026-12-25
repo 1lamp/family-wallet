@@ -109,7 +109,7 @@ export async function createRecurringExpense(input:{title:string;personName:stri
     }
     const planId=id();
     await tx.insert(recurringExpenses).values({id:planId,title:input.title.trim(),personName:input.personName.trim()||null,installmentCount:input.installmentCount,amount:input.amount,accountId:input.accountId,categoryId:input.categoryId,frequency:input.frequency,nextDueDate:dateValue(input.nextDueDate),isActive:true});
-    const rows = Array.from({length:input.installmentCount ?? 120},(_,index)=>({id:id(),recurringExpenseId:planId,installmentNumber:index+1,amount:input.amount,dueDate:dateValue(Array.from({length:index+1},(_,n)=>n).reduce(date=>nextDate(date,input.frequency),input.nextDueDate)),status:"pending" as const}));
+    let due = input.nextDueDate;\n    const rows = Array.from({length:input.installmentCount ?? 120},(_,index)=>{ if(index>0) due=nextDate(due,input.frequency); return {id:id(),recurringExpenseId:planId,installmentNumber:index+1,amount:input.amount,dueDate:dateValue(due),status:"pending" as const}; });
     if(rows.length) await tx.insert(recurringExpenseInstallments).values(rows);
   });
   return {success:true};
@@ -124,7 +124,7 @@ export async function updateRecurringInstallment(input:{id:string;amount:string;
       ? and(eq(recurringExpenseInstallments.id,selected.id),eq(recurringExpenseInstallments.status,"pending"))
       : and(eq(recurringExpenseInstallments.recurringExpenseId,selected.recurringExpenseId),gte(recurringExpenseInstallments.installmentNumber,selected.installmentNumber),eq(recurringExpenseInstallments.status,"pending"));
     await tx.update(recurringExpenseInstallments).set({amount:input.amount}).where(filters);
-    await tx.update(recurringExpenses).set({amount:input.amount}).where(eq(recurringExpenses.id,selected.recurringExpenseId));
+    if(input.scope==="future") await tx.update(recurringExpenses).set({amount:input.amount}).where(eq(recurringExpenses.id,selected.recurringExpenseId));
   });
   return {success:true};
 }
