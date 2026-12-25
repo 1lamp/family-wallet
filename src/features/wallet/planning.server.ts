@@ -49,7 +49,7 @@ export async function getPlanningSnapshot() {
       .from(budgets).innerJoin(categories,eq(budgets.categoryId,categories.id)).orderBy(asc(budgets.month),asc(categories.name)),
     db.select().from(savingsGoals).orderBy(asc(savingsGoals.createdAt)),
     db.select({id:recurringExpenses.id,title:recurringExpenses.title,personName:recurringExpenses.personName,installmentCount:recurringExpenses.installmentCount,amount:recurringExpenses.amount,frequency:recurringExpenses.frequency,nextDueDate:recurringExpenses.nextDueDate,isActive:recurringExpenses.isActive,accountId:recurringExpenses.accountId,accountName:accounts.name,categoryId:recurringExpenses.categoryId,categoryName:categories.name})
-      .from(recurringExpenses).innerJoin(accounts,eq(recurringExpenses.accountId,accounts.id)).leftJoin(categories,eq(recurringExpenses.categoryId,categories.id)).where(eq(recurringExpenses.isActive,true)).orderBy(asc(recurringExpenses.nextDueDate)),
+      .from(recurringExpenses).innerJoin(accounts,eq(recurringExpenses.accountId,accounts.id)).leftJoin(categories,eq(recurringExpenses.categoryId,categories.id)).orderBy(asc(recurringExpenses.nextDueDate)),
     db.select({categoryId:transactions.categoryId,transactionDate:transactions.transactionDate,total:transactions.amount})
       .from(transactions).where(and(eq(transactions.type,"expense"),gte(transactions.transactionDate,dateValue("2000-01-01")),lt(transactions.transactionDate,end))),
   ]);
