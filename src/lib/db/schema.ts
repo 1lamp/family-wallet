@@ -356,6 +356,8 @@ export const budgets = mysqlTable("budgets", {
 export const recurringExpenses = mysqlTable("recurring_expenses", {
   id: varchar("id", { length: 36 }).primaryKey(),
   title: varchar("title", { length: 150 }).notNull(),
+  personName: varchar("person_name", { length: 150 }),
+  installmentCount: int("installment_count"),
   amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
   accountId: varchar("account_id", { length: 36 }).notNull()
     .references(() => accounts.id, { onDelete: "restrict" }),
@@ -368,6 +370,22 @@ export const recurringExpenses = mysqlTable("recurring_expenses", {
 }, (table) => [
   index("recurring_expenses_due_idx").on(table.nextDueDate),
   index("recurring_expenses_active_idx").on(table.isActive),
+]);
+
+// اقساط تعهدات دوره‌ای؛ مبلغ هر سررسید مستقل و قابل ویرایش است
+export const recurringExpenseInstallments = mysqlTable("recurring_expense_installments", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  recurringExpenseId: varchar("recurring_expense_id", { length: 36 }).notNull().references(() => recurringExpenses.id, { onDelete: "cascade" }),
+  installmentNumber: int("installment_number").notNull(),
+  amount: decimal("amount", { precision: 20, scale: 2 }).notNull(),
+  dueDate: date("due_date").notNull(),
+  status: mysqlEnum("status", ["pending", "paid", "overdue"]).notNull().default("pending"),
+  paidAt: timestamp("paid_at"),
+  ledgerTransactionId: varchar("ledger_transaction_id", { length: 36 }).references(() => transactions.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("recurring_expense_installment_number_unique").on(table.recurringExpenseId, table.installmentNumber),
+  index("recurring_expense_installments_due_idx").on(table.dueDate),
 ]);
 
 // اهداف پس‌انداز
