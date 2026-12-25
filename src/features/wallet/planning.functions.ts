@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/features/auth/auth.server";
-import { archiveRecurringExpense, contributeToGoal, createRecurringExpense, createSavingsGoal, getPlanningSnapshot, payRecurringExpense, saveBudget, updateRecurringInstallment } from "./planning.server";
+import { archiveRecurringExpense, contributeToGoal, createRecurringExpense, createSavingsGoal, getPlanningSnapshot, payRecurringExpense, saveBudget, saveRecurringInstallments, updateRecurringInstallment } from "./planning.server";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const getPlanningSnapshotFn = createServerFn({method:"GET"}).handler(async()=>{await requireUser();return getPlanningSnapshot();});
@@ -12,4 +12,5 @@ export const createRecurringExpenseFn = createServerFn({method:"POST"}).inputVal
 export const payRecurringExpenseFn = createServerFn({method:"POST"}).inputValidator(z.object({installmentId:z.string().uuid()})).handler(async({data})=>{const user=await requireUser();return payRecurringExpense({installmentId:data.installmentId,performedById:user.id});});
 export const archiveRecurringExpenseFn = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{await requireUser();return archiveRecurringExpense(data.id);});
 
+export const saveRecurringInstallmentsFn = createServerFn({method:"POST"}).inputValidator(z.object({installments:z.array(z.object({id:z.string().uuid(),amount:z.string().regex(/^\\d{1,15}$/)})).min(1).max(600)})).handler(async({data})=>{await requireUser();return saveRecurringInstallments(data);});
 export const updateRecurringInstallmentFn = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),amount:z.string().regex(/^\d{1,15}$/),scope:z.enum(["one","future"])})).handler(async({data})=>{await requireUser();return updateRecurringInstallment(data);});
