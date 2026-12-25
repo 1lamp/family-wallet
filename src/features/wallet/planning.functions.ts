@@ -12,4 +12,4 @@ export const createRecurringExpenseFn = createServerFn({method:"POST"}).inputVal
 export const payRecurringExpenseFn = createServerFn({method:"POST"}).inputValidator(z.object({installmentId:z.string().uuid()})).handler(async({data})=>{const user=await requireUser();return payRecurringExpense({installmentId:data.installmentId,performedById:user.id});});
 export const archiveRecurringExpenseFn = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid()})).handler(async({data})=>{await requireUser();return archiveRecurringExpense(data.id);});
 
-export const updateRecurringInstallmentFn = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),amount:z.string().regex(/^\\d{1,15}$/),scope:z.enum(["one","future"])})).handler(async({data})=>{await requireUser();return updateRecurringInstallment(data);});
+export const updateRecurringInstallmentFn = createServerFn({method:"POST"}).inputValidator(z.object({id:z.string().uuid(),amount:z.string().regex(/^\d{1,15}$/),scope:z.enum(["one","future"])})).handler(async({data})=>{await requireUser();return updateRecurringInstallment(data);});
