@@ -183,8 +183,9 @@ export const assetTransactions = mysqlTable(
     }).notNull().default("0"),
 
     ledgerTransactionId: varchar("ledger_transaction_id", { length: 36 })
-      .notNull()
       .references(() => transactions.id, { onDelete: "restrict" }),
+
+    isOpening: boolean("is_opening").notNull().default(false),
 
     performedById: varchar("performed_by_id", { length: 36 })
       .references(() => familyMembers.id, { onDelete: "restrict" }),

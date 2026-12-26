@@ -78,6 +78,13 @@
       "when": 1798305600000,
       "tag": "0010_recurring_installment_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1798392000000,
+      "tag": "0011_opening_asset_balances",
+      "breakpoints": true
     }
   ]
 }
