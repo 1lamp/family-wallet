@@ -141,7 +141,9 @@ export async function getAssetsDebtsSnapshot() {
   const coinCounts = Object.fromEntries(coinKinds.map((kind) => [kind, assetsView.filter((asset) => asset.type === "coin" && asset.coinKind === kind).reduce((sum, asset) => sum + asset.quantity, 0)]));
   return {
     assets: [...assetsView].filter((asset) => !((asset.type === "stock" || asset.type === "fund") && asset.quantity <= 1e-8)).sort((a, b) => b.currentValue - a.currentValue),
-    operations: operationRows.map((op) => { const instrument = assetRows.find((asset) => asset.id === op.assetId); return { ...op, assetName: instrument?.name ?? "", assetSymbol: instrument?.symbol ?? "", assetType: instrument?.type ?? "other", quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) }; }).filter((op) => op.assetType === "stock" || op.assetType === "fund").sort((a, b) => b.transactionDate.localeCompare(a.transactionDate)),
+
+    operations: operationRows.map((op) => { const instrument = assetRows.find((asset) => asset.id === op.assetId); return { ...op, assetName: instrument?.name ?? "", assetSymbol: instrument?.symbol ?? "", assetType: instrument?.type ?? "other", quantity: Number(op.quantity), unitPrice: Number(op.unitPrice), fee: Number(op.fee), transactionDate: dateKey(op.transactionDate) }; }).filter((op) => op.assetType === "stock" || op.assetType === "fund").sort((a, b) => b.transactionDate.localeCompare(a.transactionDate) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+
     commissionSettings,
     summary: {
       goldEquivalentGrams: assetsView.filter((asset) => asset.type === "gold").reduce((sum, asset) => sum + asset.quantity * (Number(asset.purity) || 18) / 18, 0),
