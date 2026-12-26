@@ -247,11 +247,12 @@ export async function recordPortfolioTrade(input: {
   type: "stock" | "fund"; side: "buy" | "sell"; assetId: string; name: string; symbol: string; insCode: string;
   fundMarket: "listed" | "unlisted" | ""; fundCategory: "equity" | "mixed" | "gold_commodity" | "fixed_income" | ""; priceBasis: "nav_issue" | "nav_redeem" | "nav_statistical";
   quantity: string; unitPrice: string; accountId: string; performedById: string;
-  transactionDate: string; description: string;
+  transactionDate: string; description: string; isOpening?: boolean; openingFee?: string;
 }) {
   const quantity = Number(input.quantity);
   const inputPrice = Number(input.unitPrice);
   if (!(quantity > 0) || !(inputPrice > 0)) throw new Error("تعداد و قیمت باید بزرگ‌تر از صفر باشند.");
+  if (input.isOpening && input.side !== "buy") throw new Error("موجودی اولیه فقط برای ثبت دارایی موجود قابل استفاده است.");
   const unitPrice = input.type === "stock" ? inputPrice / 10 : inputPrice;
   const settings = await getPortfolioTradeSettings();
   const fundRates = {
@@ -265,8 +266,9 @@ export async function recordPortfolioTrade(input: {
   const gross = quantity * unitPrice;
   // کل کارمزد رفت‌وبرگشت در زمان خرید به بهای تمام‌شده اضافه می‌شود؛
   // هنگام فروش دوباره کارمزدی کسر نمی‌کنیم تا هزینه فروش دوبار محاسبه نشود.
-  const fee = input.side === "buy" ? gross * rate / 100 : 0;
-  const ledgerId = id(), operationId = id();
+  const fee = input.isOpening ? Number(input.openingFee || 0) : input.side === "buy" ? gross * rate / 100 : 0;
+  if (!Number.isFinite(fee) || fee < 0) throw new Error("کارمزد واردشده معتبر نیست.");
+  const ledgerId = input.isOpening ? null : id(), operationId = id();
   await db.transaction(async (tx) => {
     let assetId = input.assetId;
     let assetType: "stock" | "fund" = input.type;
@@ -288,10 +290,10 @@ export async function recordPortfolioTrade(input: {
       }
     }
     const [asset] = await tx.select({ id: assets.id, type: assets.type }).from(assets).where(and(eq(assets.id, assetId), eq(assets.isActive, true))).limit(1);
-    const [account] = await tx.select({ id: accounts.id, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
-    if (!asset || asset.type !== assetType || !account) throw new Error("نماد یا حساب تسویه معتبر نیست.");
-    if (input.type === "stock" && !account.isBrokerage) throw new Error("معاملات سهام فقط از حساب کارگزاری تسویه می‌شوند.");
-    if (input.type === "fund" && account.isBrokerage) throw new Error("صندوق باید از حساب غیرکارگزاری تسویه شود.");
+    const [account] = input.isOpening ? [null] : await tx.select({ id: accounts.id, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
+    if (!asset || asset.type !== assetType || (!input.isOpening && !account)) throw new Error("نماد یا حساب تسویه معتبر نیست.");
+    if (!input.isOpening && input.type === "stock" && !account?.isBrokerage) throw new Error("معاملات سهام فقط از حساب کارگزاری تسویه می‌شوند.");
+    if (!input.isOpening && input.type === "fund" && account?.isBrokerage) throw new Error("صندوق باید از حساب غیرکارگزاری تسویه شود.");
     const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, assetId)).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt));
     let owned = 0, basis = 0;
     for (const op of history) {
@@ -300,18 +302,20 @@ export async function recordPortfolioTrade(input: {
       else if (owned > 0) { const average = basis / owned; basis -= average * q; owned -= q; }
     }
     if (input.side === "sell" && quantity > owned + 1e-8) throw new Error("فروش بیشتر از موجودی مجاز نیست.");
-    const amount = (gross + (input.side === "buy" ? fee : -fee)).toFixed(2);
-    await tx.insert(transactions).values({
-      id: ledgerId, type: input.side === "buy" ? "asset_buy" : "asset_sell",
-      amount, fromAccountId: input.side === "buy" ? input.accountId : null,
-      toAccountId: input.side === "sell" ? input.accountId : null,
-      performedById: input.performedById,
-      description: input.description.trim() || `${input.side === "buy" ? "خرید" : "فروش"} ${assetType === "stock" ? "سهام" : "صندوق"}: ${input.symbol || input.name}`,
-      transactionDate: dateValue(input.transactionDate),
-    });
+    if (!input.isOpening && ledgerId) {
+      const amount = (gross + (input.side === "buy" ? fee : -fee)).toFixed(2);
+      await tx.insert(transactions).values({
+        id: ledgerId, type: input.side === "buy" ? "asset_buy" : "asset_sell",
+        amount, fromAccountId: input.side === "buy" ? input.accountId : null,
+        toAccountId: input.side === "sell" ? input.accountId : null,
+        performedById: input.performedById,
+        description: input.description.trim() || `${input.side === "buy" ? "خرید" : "فروش"} ${assetType === "stock" ? "سهام" : "صندوق"}: ${input.symbol || input.name}`,
+        transactionDate: dateValue(input.transactionDate),
+      });
+    }
     await tx.insert(assetTransactions).values({
       id: operationId, assetId, type: input.side, quantity: input.quantity, unitPrice: unitPrice.toFixed(2), fee: fee.toFixed(2),
-      ledgerTransactionId: ledgerId, performedById: input.performedById,
+      ledgerTransactionId: ledgerId, isOpening: Boolean(input.isOpening), performedById: input.performedById,
       transactionDate: dateValue(input.transactionDate), description: input.description.trim() || null,
     });
   });
@@ -342,16 +346,16 @@ export async function createAsset(input: { name: string; symbol: string; externa
   return { id: assetId };
 }
 
-export async function recordAssetOperation(input: { assetId: string; type: "buy"|"sell"; quantity: string; unitPrice: string; fee: string; accountId: string; performedById: string; transactionDate: string; description: string }) {
+export async function recordAssetOperation(input: { assetId: string; type: "buy"|"sell"; quantity: string; unitPrice: string; fee: string; accountId?: string; performedById: string; transactionDate: string; description: string; isOpening?: boolean }) {
   const q = Number(input.quantity), price = Number(input.unitPrice), fee = Number(input.fee || 0);
-  if (!(q > 0) || !(price > 0) || fee < 0 || (input.type === "sell" && fee >= q * price)) throw new Error("مقدار، قیمت و کارمزد را بررسی کنید.");
+  if (!(q > 0) || !(price > 0) || fee < 0 || (input.type === "sell" && fee >= q * price) || (input.isOpening && input.type !== "buy")) throw new Error("مقدار، قیمت و کارمزد را بررسی کنید.");
   const operationId = id(), ledgerId = id();
   await db.transaction(async (tx) => {
     const [asset] = await tx.select({ id: assets.id, type: assets.type }).from(assets).where(and(eq(assets.id, input.assetId), eq(assets.isActive, true))).limit(1);
-    const [account] = await tx.select({ id: accounts.id, accountType: accounts.accountType, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId), eq(accounts.isActive, true))).limit(1);
-    if (!asset || !account) throw new Error("دارایی یا حساب انتخاب‌شده معتبر نیست.");
-    if (asset.type === "stock" && !account.isBrokerage) throw new Error("تسویه خرید و فروش سهام فقط از حساب علامت‌گذاری‌شده به‌عنوان کارگزاری انجام می‌شود.");
-    if (asset.type === "fund" && account.isBrokerage) throw new Error("برای صندوق، حساب بانکی یا کیف پول نقدی را انتخاب کنید.");
+    const [account] = input.isOpening ? [null] : await tx.select({ id: accounts.id, accountType: accounts.accountType, isBrokerage: accounts.isBrokerage }).from(accounts).where(and(eq(accounts.id, input.accountId!), eq(accounts.isActive, true))).limit(1);
+    if (!asset || (!input.isOpening && !account)) throw new Error("دارایی یا حساب انتخاب‌شده معتبر نیست.");
+    if (!input.isOpening && asset.type === "stock" && !account?.isBrokerage) throw new Error("تسویه خرید و فروش سهام فقط از حساب علامت‌گذاری‌شده به‌عنوان کارگزاری انجام می‌شود.");
+    if (!input.isOpening && asset.type === "fund" && account?.isBrokerage) throw new Error("برای صندوق، حساب بانکی یا کیف پول نقدی را انتخاب کنید.");
     const history = await tx.select({ type: assetTransactions.type, quantity: assetTransactions.quantity, unitPrice: assetTransactions.unitPrice, fee: assetTransactions.fee }).from(assetTransactions).where(eq(assetTransactions.assetId, input.assetId)).orderBy(asc(assetTransactions.transactionDate), asc(assetTransactions.createdAt));
     let owned = 0, basis = 0;
     for (const op of history) {
@@ -361,17 +365,19 @@ export async function recordAssetOperation(input: { assetId: string; type: "buy"
     }
     if (input.type === "sell" && q > owned + 1e-8) throw new Error("مقدار فروش از موجودی دارایی بیشتر است.");
     const actor = input.performedById;
-    const amount = (q * price + (input.type === "buy" ? fee : -fee)).toFixed(2);
-    await tx.insert(transactions).values({
-      id: ledgerId, type: input.type === "buy" ? "asset_buy" : "asset_sell",
-      amount, fromAccountId: input.type === "buy" ? input.accountId : null,
-      toAccountId: input.type === "sell" ? input.accountId : null,
-      performedById: actor, description: input.description.trim() || (input.type === "buy" ? "خرید دارایی" : "فروش دارایی"),
-      transactionDate: dateValue(input.transactionDate),
-    });
+    if (!input.isOpening) {
+      const amount = (q * price + (input.type === "buy" ? fee : -fee)).toFixed(2);
+      await tx.insert(transactions).values({
+        id: ledgerId, type: input.type === "buy" ? "asset_buy" : "asset_sell",
+        amount, fromAccountId: input.type === "buy" ? input.accountId! : null,
+        toAccountId: input.type === "sell" ? input.accountId! : null,
+        performedById: actor, description: input.description.trim() || (input.type === "buy" ? "خرید دارایی" : "فروش دارایی"),
+        transactionDate: dateValue(input.transactionDate),
+      });
+    }
     await tx.insert(assetTransactions).values({
       id: operationId, assetId: input.assetId, type: input.type, quantity: input.quantity,
-      unitPrice: input.unitPrice, fee: input.fee || "0", ledgerTransactionId: ledgerId,
+      unitPrice: input.unitPrice, fee: input.fee || "0", ledgerTransactionId: input.isOpening ? null : ledgerId, isOpening: Boolean(input.isOpening),
       performedById: actor, transactionDate: dateValue(input.transactionDate), description: input.description.trim() || null,
     });
   });
