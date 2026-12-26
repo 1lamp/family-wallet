@@ -28,7 +28,8 @@ export const recordPortfolioTradeFn = createServerFn({ method: "POST" }).inputVa
   fundCategory: z.enum(["equity","mixed","gold_commodity","fixed_income"]).or(z.literal("")).default(""),
   priceBasis: z.enum(["nav_issue","nav_redeem","nav_statistical"]).default("nav_redeem"),
   quantity: z.string().regex(/^\d+(\.\d{1,8})?$/), unitPrice: z.string().regex(/^\d+(\.\d{1,2})?$/),
-  accountId: z.string().uuid(), transactionDate: date, description: z.string().max(500).default(""),
+  accountId: z.string().uuid().or(z.literal("")).default(""), isOpening: z.boolean().default(false), openingFee: z.string().regex(/^\d+(\.\d{1,2})?$/).default("0"),
+  transactionDate: date, description: z.string().max(500).default(""),
 })).handler(async ({ data }) => { const user = await requireUser(); return recordPortfolioTrade({ ...data, performedById: user.id }); });
 
 export const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z.object({
@@ -41,7 +42,7 @@ export const createAssetFn = createServerFn({ method: "POST" }).inputValidator(z
 export const recordAssetOperationFn = createServerFn({ method: "POST" }).inputValidator(z.object({
   assetId: z.string().uuid(), type: z.enum(["buy","sell"]), quantity: z.string().regex(/^\d+(\.\d{1,8})?$/),
   unitPrice: z.string().regex(/^\d+(\.\d{1,2})?$/), fee: z.string().regex(/^\d+(\.\d{1,2})?$/).default("0"),
-  accountId: z.string().uuid(), transactionDate: date, description: z.string().max(500).default(""),
+  accountId: z.string().uuid().or(z.literal("")).optional(), isOpening: z.boolean().default(false), transactionDate: date, description: z.string().max(500).default(""),
 })).handler(async ({data}) => { const user = await requireUser(); return recordAssetOperation({ ...data, performedById: user.id }); });
 export const recordAssetPriceFn = createServerFn({ method: "POST" }).inputValidator(z.object({ assetId: z.string().uuid(), price: z.string().regex(/^\d+(\.\d{1,2})?$/) })).handler(async ({data}) => { await requireUser(); return recordAssetPrice(data); });
 export const createDebtFn = createServerFn({ method: "POST" }).inputValidator(z.object({
